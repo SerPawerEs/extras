@@ -1090,9 +1090,11 @@ body:has(.capture-dialog[open]) {
 
 .chat-composer,
 .chat-recording {
+  --chat-control-size: clamp(2.75rem, 10vw, 2.85rem);
+  --chat-control-gap: clamp(0.15rem, 1vw, 0.45rem);
   display: flex;
   align-items: end;
-  gap: clamp(0.15rem, 1vw, 0.45rem);
+  gap: var(--chat-control-gap);
   margin: 0.55rem;
   padding: 0.3rem;
   border: 1px solid #587568;
@@ -1100,8 +1102,35 @@ body:has(.capture-dialog[open]) {
   background: #1b382e;
 }
 
+.chat-composer {
+  --chat-field-height: 2.85rem;
+  --chat-field-start: calc(0.3rem + var(--chat-control-size) + var(--chat-control-gap));
+  --chat-field-end: calc(0.3rem + 2 * (var(--chat-control-size) + var(--chat-control-gap)));
+  --chat-field-bottom: 0.3rem;
+  position: relative;
+  min-block-size: calc(max(var(--chat-field-height), var(--chat-control-size)) + 0.6rem + 2px);
+}
+
+.chat-composer:has(#record-audio-device:not([hidden])) {
+  --chat-field-end: calc(0.3rem + 3 * (var(--chat-control-size) + var(--chat-control-gap)));
+}
+
+.chat-composer:has(textarea:focus) {
+  --chat-field-start: 0.3rem;
+  --chat-field-end: 0.3rem;
+  --chat-field-bottom: calc(0.3rem + var(--chat-control-size) + var(--chat-control-gap));
+  min-block-size: calc(var(--chat-field-height) + var(--chat-control-size) + var(--chat-control-gap) + 0.6rem + 2px);
+}
+
+.chat-composer #open-camera {
+  margin-inline-start: auto;
+}
+
 .chat-composer textarea {
-  flex: 1 1 0;
+  position: absolute;
+  inset-inline-start: var(--chat-field-start);
+  inset-block-end: var(--chat-field-bottom);
+  inline-size: calc(100% - var(--chat-field-start) - var(--chat-field-end));
   resize: none;
   overflow-y: auto;
   line-height: 1.35rem;
@@ -1116,7 +1145,7 @@ body:has(.capture-dialog[open]) {
 .chat-composer > .editor-icon-button,
 .chat-recording > .editor-icon-button {
   flex: none;
-  --icon-button-size: clamp(2.75rem, 10vw, 2.85rem);
+  --icon-button-size: var(--chat-control-size);
   border: 0;
   border-radius: 50%;
   color: var(--cream);
@@ -1215,5 +1244,17 @@ body:has(.capture-dialog[open]) {
       opacity: 0;
       transform: translateY(-0.25rem);
     }
+  }
+}
+
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-composer {
+    transition: min-block-size 200ms ease;
+  }
+
+  .chat-composer textarea {
+    transition: inset-inline-start 200ms ease, inset-block-end 200ms ease, inline-size 200ms ease,
+      background-color 150ms ease, box-shadow 180ms ease;
   }
 }

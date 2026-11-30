@@ -226,10 +226,23 @@ function syncComposer() {
   const hasText = Boolean(draftInput.value.trim());
   const actionLabel = editingItem ? 'Aplicar cambios al mensaje' : 'Enviar mensaje';
   setIconAction(startAudio, hasText ? 'send' : 'mic', hasText ? actionLabel : 'Grabar audio');
+  resizeDraft();
+}
+
+function resizeDraft() {
   if (composer.hidden) return;
   draftInput.style.height = 'auto';
   draftInput.style.height = `${draftInput.scrollHeight}px`;
+  composer.style.setProperty('--chat-field-height', `${draftInput.offsetHeight}px`);
 }
+
+let draftWidth;
+new ResizeObserver(([entry]) => {
+  const width = entry.contentRect.width;
+  if (draftWidth === width) return;
+  draftWidth = width;
+  resizeDraft();
+}).observe(draftInput);
 
 function editItem(entry) {
   if (editingItem?.entry === entry) {
