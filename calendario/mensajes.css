@@ -858,8 +858,72 @@ body:has(.capture-dialog[open]) {
   outline-offset: -5px;
 }
 
+.attachment-picker {
+  position: relative;
+}
+
+.attachment-options {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-start: 0;
+  display: grid;
+  width: max-content;
+  max-width: min(15rem, calc(100vw - 5rem));
+  gap: 0.3rem;
+  padding: 0.35rem;
+  border: 1px solid #bca78b;
+  border-radius: 0.85rem;
+  background: #fff8eb;
+  box-shadow: 0 0.5rem 1.5rem #182d2333;
+}
+
+.attachment-options[inert] {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-0.3rem);
+}
+
+.attachment-options .editor-action {
+  width: 100%;
+  min-height: 2.75rem;
+  text-align: start;
+}
+
+#toggle-attachments[aria-expanded='true'] svg {
+  transform: rotate(45deg);
+}
+
+.photo-zoom:is(:hover, :focus-visible) .photo-zoom-mark {
+  background-color: var(--fir);
+  box-shadow: 0 0 0 2px #fff8eb80;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .attachment-options {
+    transition: opacity 180ms ease, transform 180ms ease, visibility 180ms;
+  }
+
+  #toggle-attachments svg {
+    transition: transform 180ms ease;
+  }
+
+  :is(.capture-dialog, .photo-viewer)::backdrop {
+    opacity: 0;
+    transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete;
+  }
+
+  :is(.capture-dialog, .photo-viewer)[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    :is(.capture-dialog, .photo-viewer)[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
   .puzzle-board button {
-    transition: box-shadow 160ms ease;
+    transition: box-shadow 160ms ease, background-position 180ms ease;
   }
 }

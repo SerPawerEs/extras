@@ -1,5 +1,5 @@
 import { formatTime, makeWaveform } from './audio.js';
-import { audioFromFile, cameraSettings, encodePhoto, mediaStream, recordMedia, stopStream, videoFromFile, visualFromFile } from './captura.js';
+import { audioFromFile, cameraSettings, encodePhoto, mediaStream, photoFromFile, recordMedia, stopStream, videoFromFile } from './captura.js';
 import { clearMedia, dailyLimit, dataSize, mediaElement, mediaNames, normalizeMessage } from './mensajes.js';
 
 const byId = (id) => document.getElementById(id);
@@ -8,6 +8,9 @@ const fields = byId('editor-fields');
 const dayPicker = byId('editor-day');
 const status = byId('editor-status');
 const mediaList = byId('editor-media');
+const attachmentPicker = byId('attachment-picker');
+const attachmentToggle = byId('toggle-attachments');
+const attachmentOptions = byId('attachment-options');
 const captureDialog = byId('capture-dialog');
 const captureStatus = byId('capture-status');
 const closeButton = byId('close-capture');
@@ -37,6 +40,7 @@ let dirty = false;
 function syncControls() {
   fields.disabled = !loaded || busy || Boolean(capture);
   dayPicker.disabled = busy || Boolean(capture);
+  if (fields.disabled) setAttachmentOptions(false);
 }
 
 function setBusy(value) {
@@ -188,14 +192,43 @@ async function addFiles(input, prepare) {
   setBusy(false);
 }
 
+function setAttachmentOptions(open, restoreFocus = false) {
+  attachmentToggle.setAttribute('aria-expanded', String(open));
+  if (restoreFocus) attachmentToggle.focus({ preventScroll: true });
+  attachmentOptions.inert = !open;
+}
+
+attachmentToggle.addEventListener('click', () => {
+  setAttachmentOptions(attachmentToggle.getAttribute('aria-expanded') !== 'true');
+});
+
+attachmentPicker.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || attachmentOptions.inert) return;
+  event.preventDefault();
+  setAttachmentOptions(false, true);
+});
+
+attachmentPicker.addEventListener('focusout', (event) => {
+  if (!attachmentPicker.contains(event.relatedTarget)) setAttachmentOptions(false);
+});
+
+document.addEventListener('click', (event) => {
+  if (!attachmentPicker.contains(event.target)) setAttachmentOptions(false);
+});
+
 for (const [button, input, prepare] of [
-  ['choose-visuals', 'visuals-input', visualFromFile],
+  ['choose-image', 'image-input', photoFromFile],
+  ['choose-video', 'video-input', videoFromFile],
   ['choose-audio', 'audio-input', audioFromFile],
   ['record-audio-device', 'native-audio-input', audioFromFile],
   ['record-video-device', 'native-video-input', videoFromFile],
 ]) {
   const picker = byId(input);
-  byId(button).addEventListener('click', () => picker.click());
+  const trigger = byId(button);
+  trigger.addEventListener('click', () => {
+    if (attachmentOptions.contains(trigger)) setAttachmentOptions(false, true);
+    picker.click();
+  });
   picker.addEventListener('change', () => {
     if (button === 'record-video-device' && picker.files.length) closeCapture();
     void addFiles(picker, prepare);

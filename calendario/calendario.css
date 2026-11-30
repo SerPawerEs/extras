@@ -854,18 +854,68 @@ progress::-moz-progress-bar {
   scrollbar-width: thin;
 }
 
-@supports not (scrollbar-color: auto) {
-  ::-webkit-scrollbar {
-    width: 0.6rem;
-    height: 0.6rem;
+@supports selector(::-webkit-scrollbar) {
+  @media (forced-colors: none) {
+    * {
+      scrollbar-color: auto;
+      scrollbar-width: auto;
+    }
+
+    ::-webkit-scrollbar {
+      width: 0.6rem;
+      height: 0.6rem;
+    }
+
+    ::-webkit-scrollbar,
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-track-piece,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      border-radius: 1rem;
+      background: #8b7450;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #a38a60;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  progress::-webkit-progress-value {
+    transition: width 220ms ease-out;
   }
 
-  ::-webkit-scrollbar-track {
-    background: transparent;
+  .gift-dialog {
+    opacity: 0;
+    transition: opacity 180ms ease-out, display 180ms allow-discrete, overlay 180ms allow-discrete;
   }
 
-  ::-webkit-scrollbar-thumb {
-    border-radius: 1rem;
-    background: #8b7450;
+  .gift-dialog[open] {
+    opacity: 1;
+  }
+
+  .gift-dialog::backdrop {
+    opacity: 0;
+    transition: opacity 180ms ease-out, display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
+
+  .gift-dialog[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .gift-dialog[open]::backdrop {
+      opacity: 0;
+    }
   }
 }

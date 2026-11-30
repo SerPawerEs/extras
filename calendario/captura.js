@@ -98,13 +98,6 @@ export async function videoFromFile(file) {
   return { kind: 'video', data, name: file.name.slice(0, 120) };
 }
 
-export function visualFromFile(file) {
-  if (file.type.startsWith('image/')) return photoFromFile(file);
-  if (videoType(file.type, file.name)) return videoFromFile(file);
-  if (/\.(avif|bmp|gif|heic|heif|jpe?g|png|tiff?|webp)$/i.test(file.name)) return photoFromFile(file);
-  throw new Error('Selecciona una imagen o un vídeo compatible.');
-}
-
 function makeRecorder(stream, video) {
   const types = video ? ['video/mp4', 'video/webm'] : ['audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus'];
   const bitrates = video ? { videoBitsPerSecond: 650000, audioBitsPerSecond: 64000 } : {};
