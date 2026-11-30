@@ -240,7 +240,7 @@ progress::-moz-progress-bar {
 
 .gifts > :last-child {
   grid-column: 1 / -1;
-  grid-row: auto;
+  grid-row: span 2;
 }
 
 .gift {
@@ -311,12 +311,58 @@ progress::-moz-progress-bar {
     repeating-linear-gradient(90deg, #ffe5e825 0 2px, transparent 2px 15px);
 }
 
-.gifts > :last-child .gift {
-  --paper: #27513c;
-  --ribbon-x: 50%;
+.gift--christmas {
+  --paper: #681f38;
+  --ribbon-light: #ffe9ad;
+  --ribbon-dark: #aa7135;
+  --ribbon-x: 77%;
+  --ribbon-y: 74%;
   --pattern:
-    radial-gradient(circle, #ffe4a064 1.2px, transparent 1.6px) 0 0 / 17px 17px,
-    radial-gradient(circle, #ffe4a038 1.2px, transparent 1.6px) 8px 8px / 17px 17px;
+    radial-gradient(circle, #ffe4a08f 1.3px, transparent 1.8px) 0 0 / 29px 29px,
+    radial-gradient(circle, #ffe4a044 1.1px, transparent 1.6px) 11px 13px / 29px 29px,
+    repeating-linear-gradient(135deg, #ffdf9c19 0 1px, transparent 1px 15px),
+    radial-gradient(ellipse at 40% 20%, #ae46564d, transparent 65%);
+  border-color: #eacd8b;
+}
+
+.gift--christmas::after {
+  position: absolute;
+  inset: 0.45rem;
+  border: 1px solid #ffe3a376;
+  border-radius: 0.37rem;
+  pointer-events: none;
+  content: '';
+}
+
+.gift--christmas .gift-number {
+  top: 0.9rem;
+  left: clamp(0.9rem, 3vw, 2rem);
+  color: #ffe7ad;
+  font-size: clamp(2.35rem, 6vw, 4.9rem);
+}
+
+.gift-occasion {
+  position: absolute;
+  inset: 37% 24% auto 10%;
+  transform: translateY(-50%);
+  color: #fff0c5;
+  font: italic clamp(1.85rem, 6.5vw, 5.4rem) / 1 var(--serif);
+  letter-spacing: -0.04em;
+  text-align: center;
+  text-shadow: 0 2px 14px #351525;
+}
+
+.gift-occasion::after {
+  display: block;
+  margin-top: 0.18em;
+  color: #f9d88b;
+  font: normal 0.42em / 1 var(--serif);
+  content: '✦';
+}
+
+.gift--christmas .gift-marker {
+  right: 0.85rem;
+  bottom: 0.85rem;
 }
 
 .gift[data-state='ready'] {
@@ -474,7 +520,8 @@ progress::-moz-progress-bar {
 }
 
 .gift-dialog {
-  width: min(29rem, calc(100% - 2rem));
+  --reveal-duration: 880ms;
+  width: min(39rem, calc(100% - 1.5rem));
   max-height: calc(100% - 2rem);
   padding: 0.6rem;
   border: 1px solid #d0b783;
@@ -484,16 +531,80 @@ progress::-moz-progress-bar {
   box-shadow: 0 1.5rem 5rem #030d07a0;
 }
 
+.gift-dialog[data-presentation='notice'] {
+  width: min(29rem, calc(100% - 1.5rem));
+}
+
+.gift-dialog[data-presentation='christmas'] {
+  --reveal-duration: 1110ms;
+  width: min(46rem, calc(100% - 1.5rem));
+  border-color: #ffdc8d;
+  color: #fff3d7;
+  background:
+    radial-gradient(circle, #ffda9d53 1px, transparent 1.6px) 0 0 / 31px 31px,
+    radial-gradient(ellipse at 50% 0%, #883449, transparent 85%),
+    #461c2b;
+  box-shadow: 0 0 3rem #f9cc794d, 0 1.5rem 5rem #030d07a0;
+}
+
 .gift-dialog::backdrop {
   background: #0e1e17c7;
 }
 
-.gift-dialog[open] {
-  animation: unwrap 220ms ease-out;
+.gift-dialog[data-presentation='christmas']::backdrop {
+  background: #221219d9;
+}
+
+.gift-dialog[data-presentation='notice'][open] {
+  animation: notice-in 220ms ease-out;
+}
+
+.gift-dialog.is-unwrapping[open] {
+  animation: gift-approach var(--reveal-duration) cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.gift-dialog.is-unwrapping[open]::backdrop {
+  animation: backdrop-in var(--reveal-duration) ease-out both;
+}
+
+.gift-dialog.is-unwrapping[open] .gift-dialog-content {
+  animation: gift-message-in var(--reveal-duration) ease-out both;
+}
+
+.gift-wrap {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: none;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.gift-dialog.is-unwrapping[open] .gift-wrap {
+  display: block;
+}
+
+.gift-wrap .gift-wrap-face {
+  position: absolute;
+  inset: 0;
+  animation: gift-wrap-split var(--reveal-duration) ease-in-out both;
+}
+
+.gift-wrap-left {
+  --fold-x: -64%;
+  --fold-angle: -12deg;
+  clip-path: inset(0 50% 0 0);
+}
+
+.gift-wrap-right {
+  --fold-x: 64%;
+  --fold-angle: 12deg;
+  clip-path: inset(0 0 0 50%);
 }
 
 .gift-dialog-content {
-  padding: clamp(1rem, 5vw, 2.5rem);
+  padding: clamp(1.15rem, 5.5vw, 3rem);
   border: 1px solid #d7bf9a;
   border-radius: 0.5rem;
   text-align: center;
@@ -501,7 +612,25 @@ progress::-moz-progress-bar {
 
 .dialog-star {
   color: #9f6c2b;
-  font-size: 2rem;
+  font-size: 2.15rem;
+}
+
+[data-presentation='christmas'] .dialog-star {
+  display: inline-block;
+  color: #ffe6a2;
+  font-size: clamp(2.75rem, 9vw, 4rem);
+  line-height: 1.1;
+  text-shadow: 0 0 1.6rem #ffce75cf;
+}
+
+[data-presentation='christmas'] .dialog-star::before,
+[data-presentation='christmas'] .dialog-star::after {
+  display: inline-block;
+  margin-inline: 0.65rem;
+  color: #f1bd72;
+  font-size: 0.42em;
+  vertical-align: middle;
+  content: '✦';
 }
 
 .gift-date {
@@ -516,15 +645,41 @@ progress::-moz-progress-bar {
 .gift-dialog h2 {
   margin: 0.5rem 0;
   color: var(--fir);
+  font: normal clamp(2rem, 7vw, 3.2rem) / 1.04 var(--serif);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+[data-presentation='notice'] h2 {
   font: normal 2.1rem / 1.1 var(--serif);
 }
 
+[data-presentation='christmas'] .gift-dialog-content {
+  border-color: #ffd89999;
+}
+
+[data-presentation='christmas'] .gift-date {
+  color: #f3d38e;
+}
+
+[data-presentation='christmas'] h2 {
+  color: #fff0c5;
+  font-size: clamp(2.45rem, 7.5vw, 4.35rem);
+}
+
 #gift-message {
-  margin: 0.9rem 0 1.4rem;
+  max-width: 40ch;
+  margin: 0.95rem auto 1.55rem;
+  font-size: clamp(1.12rem, 3.8vw, 1.4rem);
   line-height: 1.55;
 }
 
-.gift-dialog button {
+[data-presentation='notice'] #gift-message {
+  font-size: 1rem;
+}
+
+.gift-dialog form button {
+  min-height: 2.75rem;
   padding: 0.65rem 1rem;
   border: 1px solid var(--fir);
   border-radius: 0.4rem;
@@ -533,14 +688,47 @@ progress::-moz-progress-bar {
   cursor: pointer;
 }
 
-.gift-dialog button:focus-visible {
+.gift-dialog form button:focus-visible {
   outline: 2px solid var(--fir);
   outline-offset: 2px;
 }
 
-@keyframes unwrap {
+[data-presentation='christmas'] form button {
+  border-color: #f5d59c;
+  color: #42202b;
+  background: #f5d59c;
+}
+
+[data-presentation='christmas'] form button:focus-visible {
+  outline-color: #f5d59c;
+}
+
+@keyframes notice-in {
   from { opacity: 0; transform: translateY(0.65rem); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gift-approach {
+  from {
+    transform: translate(var(--origin-x), var(--origin-y)) scale(var(--origin-scale-x), var(--origin-scale-y));
+  }
+  66%, to { transform: none; }
+}
+
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  69%, to { opacity: 1; }
+}
+
+@keyframes gift-wrap-split {
+  0%, 31% { opacity: 1; transform: none; }
+  67% { opacity: 1; }
+  to { opacity: 0; transform: translateX(var(--fold-x)) rotate(var(--fold-angle)); }
+}
+
+@keyframes gift-message-in {
+  0%, 37% { opacity: 0; transform: translateY(0.8rem) scale(0.96); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (max-width: 42rem) {
@@ -590,7 +778,11 @@ progress::-moz-progress-bar {
   }
 
   .gifts > :last-child {
-    grid-row: auto;
+    grid-row: span 2;
+  }
+
+  .gift-occasion {
+    inset: 47% 26% auto 5%;
   }
 }
 
@@ -609,7 +801,13 @@ progress::-moz-progress-bar {
     transition: none;
   }
 
-  .gift-dialog[open] {
+  .gift-dialog[data-presentation][open],
+  .gift-dialog.is-unwrapping[open]::backdrop,
+  .gift-dialog.is-unwrapping[open] .gift-dialog-content {
     animation: none;
+  }
+
+  .gift-dialog.is-unwrapping[open] .gift-wrap {
+    display: none;
   }
 }

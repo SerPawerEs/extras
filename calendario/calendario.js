@@ -1,3 +1,5 @@
+import { clearMedia, mediaElement, normalizeMessage } from './mensajes.js';
+
 const gifts = [
   ['Luces encendidas', 'Enciende las luces del árbol o de una ventana y tómate un minuto para disfrutarlas.'],
   ['Un recuerdo navideño', 'Busca una foto de otra Navidad y comparte con alguien la historia que hay detrás.'],
@@ -25,9 +27,12 @@ const gifts = [
   ['Nochebuena', 'Antes de que termine la noche, comparte con alguien tu momento favorito de este diciembre.'],
   ['¡Feliz Navidad!', 'Que hoy encuentres tiempo para disfrutar lo que más te alegra y compartirlo con quienes quieres.'],
 ];
+const christmasDay = 25;
 
 const isSimulation = document.body.hasAttribute('data-simulation');
 const dayQuery = window.location.search.slice(1);
+const homeUrl = new URL('./', import.meta.url);
+const giftsUrl = new URL('regalos/', homeUrl);
 const simulatedDay = isSimulation && /^(?:0?[1-9]|1\d|2[0-5])$/.test(dayQuery)
   ? Number(dayQuery)
   : null;
@@ -42,11 +47,12 @@ const giftStatusLabels = {
 document.querySelector('#app').innerHTML = `
   <main class="wrap calendar">
     <nav class="calendar-nav" aria-label="Calendario de Adviento">
-      <a href="../">Volver al inicio</a>
+      <a href="${homeUrl.href}">Volver al inicio</a>
+      <a href="${new URL('configurar/', giftsUrl).href}">Configurar mensajes</a>
     </nav>
     <aside class="simulation" hidden>
       <p></p>
-      <a href="../regalos/">Volver a la fecha real</a>
+      <a href="${giftsUrl.href}">Volver a la fecha real</a>
     </aside>
     <section aria-labelledby="calendar-title">
       <div class="calendar-heading">
@@ -66,9 +72,15 @@ document.querySelector('#app').innerHTML = `
     <div class="gift-dialog-content">
       <span class="dialog-star" aria-hidden="true">✦</span>
       <p class="gift-date"></p>
-      <h2 id="gift-title"></h2>
+      <h2 id="gift-title" tabindex="-1" autofocus></h2>
       <p id="gift-message"></p>
-      <form method="dialog"><button autofocus></button></form>
+      <p class="gift-load-status" role="status" hidden></p>
+      <div class="gift-media" aria-label="Imágenes y audios del regalo"></div>
+      <form method="dialog"><button></button></form>
+    </div>
+    <div class="gift-wrap" aria-hidden="true">
+      <div class="gift gift-wrap-face gift-wrap-left"></div>
+      <div class="gift gift-wrap-face gift-wrap-right"></div>
     </div>
   </dialog>
 `;
@@ -81,25 +93,35 @@ const dialog = document.querySelector('.gift-dialog');
 const giftDate = dialog.querySelector('.gift-date');
 const giftTitle = dialog.querySelector('#gift-title');
 const giftMessage = dialog.querySelector('#gift-message');
-const dialogButton = dialog.querySelector('button');
+const giftLoadStatus = dialog.querySelector('.gift-load-status');
+const giftMedia = dialog.querySelector('.gift-media');
+const dialogButton = dialog.querySelector('form button');
+const wrapFaces = dialog.querySelectorAll('.gift-wrap-face');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 if (isSimulation) {
   const notice = document.querySelector('.simulation');
   notice.hidden = false;
   notice.querySelector('p').textContent = simulatedDay === null
-    ? 'Usa un día del 1 al 25 en la ruta, por ejemplo /d?12. Se está usando la fecha real.'
+    ? 'Usa un día del 1 al 25 en la ruta, por ejemplo /regalos/d?12. Se está usando la fecha real.'
     : `Modo de prueba · ${simulatedDay} de diciembre`;
 }
 
-giftList.innerHTML = gifts.map((_, index) => `
-  <li>
-    <button class="gift" type="button" data-day="${index + 1}" aria-haspopup="dialog">
-      <span class="gift-ribbon" aria-hidden="true"><span></span></span>
-      <span class="gift-number" aria-hidden="true">${index + 1}</span>
-      <span class="gift-marker" aria-hidden="true"><span></span></span>
-    </button>
-  </li>
-`).join('');
+giftList.innerHTML = gifts.map((_, index) => {
+  const day = index + 1;
+  const isChristmas = day === christmasDay;
+
+  return `
+    <li>
+      <button class="gift${isChristmas ? ' gift--christmas' : ''}" type="button" data-day="${day}" aria-haspopup="dialog">
+        <span class="gift-ribbon" aria-hidden="true"><span></span></span>
+        <span class="gift-number" aria-hidden="true">${day}</span>
+        ${isChristmas ? '<span class="gift-occasion" aria-hidden="true">Navidad</span>' : ''}
+        <span class="gift-marker" aria-hidden="true"><span></span></span>
+      </button>
+    </li>
+  `;
+}).join('');
 
 const giftButtons = Array.from(giftList.querySelectorAll('button'));
 let availableDays = 0;
@@ -107,6 +129,7 @@ let opened = new Set();
 let displayedYear;
 let displayedDay;
 let refreshTimer;
+let loadingGift = false;
 
 function storageKey(year, day) {
   return `${storagePrefix}${year}:${day}`;
@@ -133,9 +156,10 @@ function renderGiftStates() {
     const day = Number(button.dataset.day);
     const state = giftState(day);
     const isToday = day === displayedDay;
+    const dateLabel = day === christmasDay ? '25 de diciembre. Navidad' : `${day} de diciembre`;
 
     button.dataset.state = state;
-    button.setAttribute('aria-label', `${day} de diciembre. ${giftStatusLabels[state]}${isToday ? '. Hoy' : ''}`);
+    button.setAttribute('aria-label', `${dateLabel}. ${giftStatusLabels[state]}${isToday ? '. Hoy' : ''}`);
     button.classList.toggle('is-today', isToday);
   }
 
@@ -178,33 +202,108 @@ function refreshCalendar() {
   }
 }
 
-function showGiftDialog(day, title, message, buttonLabel) {
+function animateUnwrapping(button, origin) {
+  const target = dialog.getBoundingClientRect();
+  const paper = window.getComputedStyle(button);
+
+  for (const face of wrapFaces) {
+    face.classList.toggle('gift--christmas', button.classList.contains('gift--christmas'));
+    face.dataset.state = button.dataset.state;
+    face.innerHTML = button.innerHTML;
+
+    for (const name of ['--paper', '--text', '--pattern', '--ribbon-light', '--ribbon-dark', '--ribbon-x', '--ribbon-y']) {
+      face.style.setProperty(name, paper.getPropertyValue(name));
+    }
+  }
+
+  dialog.style.setProperty('--origin-x', `${origin.left + origin.width / 2 - target.left - target.width / 2}px`);
+  dialog.style.setProperty('--origin-y', `${origin.top + origin.height / 2 - target.top - target.height / 2}px`);
+  dialog.style.setProperty('--origin-scale-x', origin.width / target.width);
+  dialog.style.setProperty('--origin-scale-y', origin.height / target.height);
+  dialog.classList.add('is-unwrapping');
+}
+
+function showGiftDialog(day, title, message, button, media = [], loadFailed = false) {
+  dialog.classList.remove('is-unwrapping');
+  dialog.dataset.presentation = button ? (day === christmasDay ? 'christmas' : 'gift') : 'notice';
+  const origin = button && !reducedMotion.matches ? button.getBoundingClientRect() : null;
+
   giftDate.textContent = `${day} de diciembre`;
   giftTitle.textContent = title;
   giftMessage.textContent = message;
-  dialogButton.textContent = buttonLabel;
+  giftMessage.hidden = !message;
+  giftLoadStatus.hidden = !loadFailed;
+  giftLoadStatus.textContent = loadFailed ? 'No se pudo consultar el mensaje de Firebase. Puedes abrir el regalo de nuevo para reintentar.' : '';
+  clearMedia(giftMedia);
+  const mediaCounts = { photo: 0, audio: 0 };
+  for (const entry of media) {
+    const count = ++mediaCounts[entry.kind];
+    giftMedia.append(mediaElement(entry, entry.kind === 'photo' ? `Imagen del regalo ${count}` : `Audio del regalo ${count}`));
+  }
+  dialogButton.textContent = button ? 'Cerrar regalo' : 'Entendido';
   dialog.showModal();
+  dialog.scrollTop = 0;
+
+  if (origin && origin.bottom > 0 && origin.top < window.innerHeight) animateUnwrapping(button, origin);
 }
 
-giftList.addEventListener('click', (event) => {
+dialog.addEventListener('close', () => {
+  if (!dialog.open) clearMedia(giftMedia);
+});
+
+async function loadGiftMessage(day) {
+  let timer;
+  try {
+    const message = await Promise.race([
+      import('./firebase.js').then(({ loadMessage }) => loadMessage(day)),
+      new Promise((_, reject) => { timer = setTimeout(reject, 15000); }),
+    ]);
+    return normalizeMessage(message);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function showLockedGift(day, state) {
+  if (state === 'future') {
+    showGiftDialog(day, 'Todavía no es el día', `Este regalo se desbloquea el ${day} de diciembre.`);
+    return true;
+  }
+  if (state === 'waiting') {
+    showGiftDialog(day, 'Abre el regalo anterior', `Abre el regalo del día ${day - 1} para poder abrir este.`);
+    return true;
+  }
+  return false;
+}
+
+giftList.addEventListener('click', async (event) => {
   const button = event.target.closest('button');
-  if (!button) return;
+  if (!button || dialog.open || loadingGift) return;
 
   refreshCalendar();
   const day = Number(button.dataset.day);
+  if (showLockedGift(day, giftState(day))) return;
+
+  loadingGift = true;
+  button.setAttribute('aria-busy', 'true');
+  const custom = await loadGiftMessage(day);
+  loadingGift = false;
+  button.removeAttribute('aria-busy');
+  refreshCalendar();
   const state = giftState(day);
+  if (showLockedGift(day, state)) return;
+  const [defaultTitle, defaultMessage] = gifts[day - 1];
+  const hasCustom = custom && (custom.title || custom.text || custom.media.length);
 
-  if (state === 'future') {
-    showGiftDialog(day, 'Todavía no es el día', `Este regalo se desbloquea el ${day} de diciembre.`, 'Entendido');
-    return;
-  }
-  if (state === 'waiting') {
-    showGiftDialog(day, 'Abre el regalo anterior', `Abre el regalo del día ${day - 1} para poder abrir este.`, 'Entendido');
-    return;
+  if (hasCustom) {
+    const title = custom.title || (day === christmasDay ? defaultTitle : 'Un regalo de Adviento');
+    showGiftDialog(day, title, custom.text, button, custom.media);
+  } else {
+    showGiftDialog(day, defaultTitle, defaultMessage, button, [], custom === null);
   }
 
-  const [title, message] = gifts[day - 1];
-  showGiftDialog(day, title, message, 'Cerrar regalo');
   if (state === 'opened') return;
   opened.add(day);
   renderGiftStates();

@@ -1,0 +1,52 @@
+{
+  "rules": {
+    "calendarioAdviento": {
+      "editores": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": false
+        }
+      },
+      "mensajes": {
+        "$day": {
+          ".read": "$day.matches(/^([1-9]|1[0-9]|2[0-5])$/)",
+          ".write": "$day.matches(/^([1-9]|1[0-9]|2[0-5])$/) && auth != null && root.child('calendarioAdviento/editores/' + auth.uid).val() === true",
+          ".validate": "newData.hasChild('title') || newData.hasChild('text') || newData.hasChild('media')",
+          "title": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 6000"
+          },
+          "media": {
+            ".validate": "newData.hasChildren()",
+            "$index": {
+              ".validate": "$index.matches(/^[0-9]+$/) && newData.hasChildren(['kind', 'data'])",
+              "kind": {
+                ".validate": "newData.val() === 'photo' || newData.val() === 'audio'"
+              },
+              "data": {
+                ".validate": "newData.isString() && ((newData.parent().child('kind').val() === 'photo' && newData.val().length <= 2796240 && newData.val().beginsWith('data:image/jpeg;base64,')) || (newData.parent().child('kind').val() === 'audio' && newData.val().length <= 6990680 && newData.val().matches(/^data:(audio\\/[a-z0-9.+-]+|application\\/ogg);base64,/)))"
+              },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 120"
+              },
+              "duration": {
+                ".validate": "newData.parent().child('kind').val() === 'audio' && newData.isNumber() && newData.val() > 0"
+              },
+              "waveform": {
+                ".validate": "newData.parent().child('kind').val() === 'audio' && newData.isString() && newData.val().matches(/^[0-9]{48}$/)"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}
