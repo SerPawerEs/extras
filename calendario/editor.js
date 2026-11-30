@@ -52,6 +52,19 @@ let capture;
 let busy = false;
 let loaded = false;
 let dirty = false;
+let followLatest = true;
+
+function scrollToLatest() {
+  history.scrollTop = history.scrollHeight;
+}
+
+history.addEventListener('scroll', () => {
+  followLatest = history.scrollHeight - history.clientHeight - history.scrollTop <= 2;
+}, { passive: true });
+
+new ResizeObserver(() => {
+  if (followLatest) scrollToLatest();
+}).observe(chatList);
 
 function syncControls() {
   fields.disabled = !loaded || busy || Boolean(capture);
@@ -165,7 +178,10 @@ function showMessages({ scrollToEnd = false, focusIndex } = {}) {
     chatList.append(item);
   }
 
-  if (scrollToEnd) history.scrollTop = history.scrollHeight;
+  if (scrollToEnd) {
+    followLatest = true;
+    scrollToLatest();
+  }
   if (focusIndex !== undefined) {
     const target = chatList.children[focusIndex]?.querySelector('.chat-message-toggle') ?? draftInput;
     target.focus();
@@ -318,7 +334,7 @@ async function selectDay(day) {
     if (ticket !== version) return;
     titleInput.value = message.title;
     items = message.items;
-    showMessages();
+    showMessages({ scrollToEnd: true });
     loaded = true;
     report(message.title || items.length ? 'Mensaje guardado en Firebase.' : 'Este día aún usa el mensaje original.');
   } catch {
