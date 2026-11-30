@@ -13,8 +13,7 @@
 </head>
 <body class="gifts-page">
   <svg class="editor-icon-bank" width="0" height="0" aria-hidden="true">
-    <symbol id="icon-photo-file" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 6"/></symbol>
-    <symbol id="icon-video-file" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></symbol>
+    <symbol id="icon-visual-file" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 4m2-8v7l5-3.5z"/></symbol>
     <symbol id="icon-camera" viewBox="0 0 24 24"><path d="M6 7h3l1.5-2h3L15 7h3a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a3 3 0 0 1 3-3Z"/><circle cx="12" cy="13" r="3"/></symbol>
     <symbol id="icon-video" viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></symbol>
     <symbol id="icon-audio-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 16v-5l4 1"/><circle cx="10" cy="16" r="2"/></symbol>
@@ -49,8 +48,7 @@
           <section class="editor-attachments" aria-labelledby="attachments-heading">
             <h2 id="attachments-heading">Imágenes, vídeos y audios</h2>
             <div class="editor-actions" role="group" aria-label="Adjuntos y grabación">
-              <button id="choose-photos" class="editor-action editor-icon-button" type="button" aria-label="Adjuntar imágenes" title="Adjuntar imágenes"><svg aria-hidden="true"><use href="#icon-photo-file"/></svg></button>
-              <button id="choose-videos" class="editor-action editor-icon-button" type="button" aria-label="Adjuntar vídeos" title="Adjuntar vídeos"><svg aria-hidden="true"><use href="#icon-video-file"/></svg></button>
+              <button id="choose-visuals" class="editor-action editor-icon-button" type="button" aria-label="Adjuntar imágenes o vídeos" title="Adjuntar imágenes o vídeos"><svg aria-hidden="true"><use href="#icon-visual-file"/></svg></button>
               <button id="choose-audio" class="editor-action editor-icon-button" type="button" aria-label="Adjuntar audios" title="Adjuntar audios"><svg aria-hidden="true"><use href="#icon-audio-file"/></svg></button>
               <button id="open-camera" class="editor-action editor-primary editor-icon-button" type="button" aria-label="Activar cámara para una foto" title="Activar cámara para una foto"><svg aria-hidden="true"><use href="#icon-camera"/></svg></button>
               <button id="record-video" class="editor-action editor-primary editor-icon-button" type="button" aria-label="Grabar vídeo" title="Grabar vídeo"><svg aria-hidden="true"><use href="#icon-video"/></svg></button>
@@ -58,8 +56,7 @@
               <button id="record-audio-device" class="editor-action editor-icon-button" type="button" aria-label="Abrir captura de audio del dispositivo" title="Abrir captura de audio del dispositivo" hidden><svg aria-hidden="true"><use href="#icon-device"/></svg></button>
               <button id="record-video-device" class="editor-action editor-icon-button" type="button" aria-label="Abrir cámara de vídeo del dispositivo" title="Abrir cámara de vídeo del dispositivo" hidden><svg aria-hidden="true"><use href="#icon-device"/></svg></button>
             </div>
-            <input id="photos-input" type="file" accept="image/*" multiple hidden>
-            <input id="videos-input" type="file" accept="video/*,.mp4,.webm,.mov,.m4v,.3gp" multiple hidden>
+            <input id="visuals-input" type="file" accept="image/*,video/*,.mp4,.webm,.mov,.m4v,.3gp" multiple hidden>
             <input id="audio-input" type="file" accept="audio/*,.m4a,.ogg,.opus,.webm,.flac" multiple hidden>
             <input id="native-audio-input" type="file" accept="audio/*" capture hidden>
             <input id="native-video-input" type="file" accept="video/*" capture="environment" hidden>
@@ -70,29 +67,34 @@
           <button type="submit" class="editor-action editor-primary editor-icon-button" aria-label="Guardar mensaje" title="Guardar mensaje"><svg aria-hidden="true"><use href="#icon-save"/></svg></button>
         </fieldset>
 
-        <section id="camera-panel" class="capture-panel" aria-label="Cámara" hidden>
-          <video id="camera-preview" autoplay muted playsinline></video>
-          <div class="editor-actions">
-            <button id="take-photo" class="editor-action editor-primary editor-icon-button" type="button" aria-label="Tomar foto" title="Tomar foto"><svg aria-hidden="true"><use href="#icon-camera"/></svg></button>
-            <button id="close-camera" class="editor-action editor-icon-button" type="button" aria-label="Cerrar cámara" title="Cerrar cámara"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
-          </div>
-        </section>
-
-        <section id="recording-panel" class="capture-panel" aria-label="Grabación en curso" hidden>
-          <video id="recording-video" autoplay muted playsinline hidden></video>
-          <div class="audio-pill recording-pill">
-            <span class="recording-dot" aria-hidden="true"></span>
-            <span id="recording-note" class="audio-time" hidden>Vídeo sin sonido</span>
-            <div id="recording-wave" class="wave-bars" aria-hidden="true"></div>
-            <span id="recording-time" class="audio-time" aria-hidden="true">0:00</span>
-          </div>
-          <div class="editor-actions">
-            <button id="stop-recording" class="editor-action editor-primary editor-icon-button" type="button" aria-label="Terminar grabación" title="Terminar grabación"><svg aria-hidden="true"><use href="#icon-stop"/></svg></button>
-            <button id="cancel-recording" class="editor-action editor-icon-button" type="button" aria-label="Descartar grabación" title="Descartar grabación"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
-          </div>
-        </section>
       </form>
     </section>
   </main>
+
+  <dialog id="capture-dialog" class="capture-dialog" aria-labelledby="capture-title" aria-describedby="capture-status">
+    <header class="capture-header">
+      <h2 id="capture-title"></h2>
+      <button id="close-capture" class="editor-action editor-icon-button" type="button" aria-label="Cerrar captura" title="Cerrar captura" autofocus><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+    </header>
+    <div class="capture-stage">
+      <p id="capture-status" role="status"></p>
+      <section id="camera-panel" class="capture-panel" aria-label="Vista previa de la cámara" hidden>
+        <video id="camera-preview" autoplay muted playsinline></video>
+      </section>
+      <section id="recording-panel" class="capture-panel" aria-label="Grabación en curso" hidden>
+        <video id="recording-video" autoplay muted playsinline hidden></video>
+        <div class="audio-pill recording-pill">
+          <span class="recording-dot" aria-hidden="true"></span>
+          <span id="recording-note" class="audio-time" hidden>Vídeo sin sonido</span>
+          <div id="recording-wave" class="wave-bars" aria-hidden="true"></div>
+          <span id="recording-time" class="audio-time" aria-hidden="true">0:00</span>
+        </div>
+      </section>
+    </div>
+    <footer class="capture-actions">
+      <button id="take-photo" class="editor-action editor-primary editor-icon-button" type="button" aria-label="Tomar foto" title="Tomar foto" hidden disabled><svg aria-hidden="true"><use href="#icon-camera"/></svg></button>
+      <button id="stop-recording" class="editor-action editor-primary editor-icon-button" type="button" aria-label="Terminar grabación" title="Terminar grabación" hidden disabled><svg aria-hidden="true"><use href="#icon-stop"/></svg></button>
+    </footer>
+  </dialog>
 </body>
 </html>

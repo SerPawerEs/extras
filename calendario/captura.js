@@ -98,6 +98,13 @@ export async function videoFromFile(file) {
   return { kind: 'video', data, name: file.name.slice(0, 120) };
 }
 
+export function visualFromFile(file) {
+  if (file.type.startsWith('image/')) return photoFromFile(file);
+  if (videoType(file.type, file.name)) return videoFromFile(file);
+  if (/\.(avif|bmp|gif|heic|heif|jpe?g|png|tiff?|webp)$/i.test(file.name)) return photoFromFile(file);
+  throw new Error('Selecciona una imagen o un vídeo compatible.');
+}
+
 function makeRecorder(stream, video) {
   const types = video ? ['video/mp4', 'video/webm'] : ['audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus'];
   const bitrates = video ? { videoBitsPerSecond: 650000, audioBitsPerSecond: 64000 } : {};
@@ -112,7 +119,7 @@ function makeRecorder(stream, video) {
   return new MediaRecorder(stream, bitrates);
 }
 
-export async function recordMedia(kind, maxBytes, onMeter) {
+export async function recordMedia(kind, maxBytes, onMeter, signal) {
   if (!window.MediaRecorder) throw new Error('Este navegador no admite la grabación desde la página.');
   if (maxBytes <= 0) throw new Error('Ya alcanzaste el límite de 8 MB de archivos por regalo.');
 
@@ -133,6 +140,7 @@ export async function recordMedia(kind, maxBytes, onMeter) {
   try {
     const permission = video
       ? mediaStream({ audio: true, video: cameraSettings }).catch((error) => {
+        if (signal?.aborted) throw error;
         if (!['NotAllowedError', 'PermissionDeniedError', 'NotFoundError', 'NotReadableError', 'SecurityError'].includes(error.name)) throw error;
         return mediaStream({ video: cameraSettings });
       })
@@ -150,6 +158,7 @@ export async function recordMedia(kind, maxBytes, onMeter) {
     }
 
     stream = await permission;
+    if (signal?.aborted) throw new DOMException('Captura cancelada.', 'AbortError');
     if (context) {
       try {
         analyzer = context.createAnalyser();
@@ -161,7 +170,7 @@ export async function recordMedia(kind, maxBytes, onMeter) {
     }
 
     const recorder = makeRecorder(stream, video);
-    const signal = new Uint8Array(analyzer?.fftSize ?? 0);
+    const waveformBuffer = new Uint8Array(analyzer?.fftSize ?? 0);
     const levels = [];
     const chunks = [];
     let accumulated = 0;
@@ -211,8 +220,8 @@ export async function recordMedia(kind, maxBytes, onMeter) {
     function sample(time) {
       if (time >= lastSample + 55) {
         if (analyzer) {
-          analyzer.getByteTimeDomainData(signal);
-          const power = signal.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / signal.length;
+          analyzer.getByteTimeDomainData(waveformBuffer);
+          const power = waveformBuffer.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / waveformBuffer.length;
           levels.push(Math.min(1, Math.sqrt(power) * 5));
         }
         const waveform = levels.slice(-waveLength).map((level) => Math.round(level * 9)).join('');
