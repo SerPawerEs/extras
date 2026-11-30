@@ -12,13 +12,14 @@ const history = byId('chat-history');
 const composer = byId('chat-composer');
 const draftInput = form.elements.text;
 const titleInput = form.elements.title;
-const addMessage = byId('add-message');
 const saveChat = byId('save-chat');
 const deleteDialog = byId('delete-chat-item');
 const editingNotice = byId('editing-notice');
 const cancelEdit = byId('cancel-edit');
 const startAudio = byId('start-recording');
 const finishAudio = byId('finish-audio');
+const recordingMeter = byId('recording-meter');
+const audioPreview = byId('audio-preview');
 const attachmentPicker = byId('attachment-picker');
 const attachmentToggle = byId('toggle-attachments');
 const attachmentOptions = byId('attachment-options');
@@ -215,11 +216,16 @@ deleteDialog.addEventListener('close', () => {
   showMessages({ focusIndex: Math.min(index, items.length - 1) });
 });
 
+function setIconAction(button, icon, label) {
+  button.querySelector('use').setAttribute('href', `#icon-${icon}`);
+  button.setAttribute('aria-label', label);
+  button.title = label;
+}
+
 function syncComposer() {
-  addMessage.hidden = !draftInput.value.trim();
-  const actionLabel = editingItem ? 'Aplicar cambios al mensaje' : 'Añadir mensaje';
-  addMessage.setAttribute('aria-label', actionLabel);
-  addMessage.title = actionLabel;
+  const hasText = Boolean(draftInput.value.trim());
+  const actionLabel = editingItem ? 'Aplicar cambios al mensaje' : 'Enviar mensaje';
+  setIconAction(startAudio, hasText ? 'send' : 'mic', hasText ? actionLabel : 'Grabar audio');
   if (composer.hidden) return;
   draftInput.style.height = 'auto';
   draftInput.style.height = `${draftInput.scrollHeight}px`;
@@ -329,10 +335,6 @@ draftInput.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
   event.preventDefault();
   appendDraft();
-});
-addMessage.addEventListener('click', () => {
-  appendDraft();
-  draftInput.focus();
 });
 
 form.addEventListener('submit', async (event) => {
@@ -447,6 +449,9 @@ function openCapture(kind) {
   } else {
     composer.hidden = true;
     recordingPanel.hidden = false;
+    recordingMeter.hidden = false;
+    audioPreview.hidden = true;
+    setIconAction(finishAudio, 'pause', 'Detener y escuchar audio');
     finishAudio.disabled = true;
     recordingTime.textContent = '0:00';
     updateWave('');
@@ -471,6 +476,7 @@ function closeCapture() {
     if (captureDialog.open) captureDialog.close();
   } else {
     recordingPanel.hidden = true;
+    clearMedia(audioPreview);
     composer.hidden = false;
   }
   syncControls();
@@ -627,7 +633,20 @@ async function startRecording(kind, request) {
       report('Grabando audio…');
     }
 
-    addCapturedEntry(request, await session.finished, 'Grabación lista para guardar.');
+    const entry = await session.finished;
+    if (isVideo) {
+      addCapturedEntry(request, entry, 'Grabación lista para guardar.');
+    } else if (capture === request && entry) {
+      request.recording = null;
+      request.preview = entry;
+      recordingMeter.hidden = true;
+      audioPreview.append(mediaElement(entry, 'Vista previa de la grabación de voz'));
+      audioPreview.hidden = false;
+      setIconAction(finishAudio, 'send', 'Enviar audio');
+      finishAudio.disabled = false;
+      finishAudio.focus({ preventScroll: true });
+      report('Audio listo para escuchar, enviar o descartar.');
+    }
   } catch (error) {
     if (capture !== request) return;
     if (isVideo && !request.recording) {
@@ -662,13 +681,29 @@ shutter.addEventListener('click', () => {
   }
 });
 
-startAudio.addEventListener('click', () => void startRecording('audio'));
+startAudio.addEventListener('click', () => {
+  if (draftInput.value.trim()) {
+    appendDraft();
+    draftInput.focus();
+  } else {
+    void startRecording('audio');
+  }
+});
 byId('cancel-audio').addEventListener('click', cancelCapture);
 finishAudio.addEventListener('click', () => {
-  if (capture?.kind !== 'audio' || !capture.recording) return;
-  finishAudio.disabled = true;
-  report('Preparando el audio…');
-  capture.recording.stop();
+  const request = capture;
+  if (request?.kind !== 'audio') return;
+  if (request.preview) {
+    try {
+      addCapturedEntry(request, request.preview, 'Audio añadido al chat. Guarda el regalo para publicarlo.');
+    } catch (error) {
+      report(error.message, true);
+    }
+  } else if (request.recording) {
+    finishAudio.disabled = true;
+    report('Preparando el audio…');
+    request.recording.stop();
+  }
 });
 
 stopRecording.addEventListener('click', () => {
