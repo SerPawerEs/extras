@@ -379,8 +379,9 @@
 
 .editor-icon-button[hidden],
 .capture-panel[hidden],
-.capture-panel video[hidden],
-#recording-wave[hidden] {
+.camera-modes[hidden],
+.camera-shutter[hidden],
+.camera-time[hidden] {
   display: none;
 }
 
@@ -553,18 +554,6 @@ body:has(.capture-dialog[open]) {
   }
 }
 
-@media (max-height: 30rem) and (min-width: 32rem) {
-  .capture-dialog[data-mode='video'] #recording-panel {
-    grid-template-columns: minmax(0, 1fr) minmax(9rem, 0.65fr);
-    align-items: center;
-  }
-
-  .capture-panel video {
-    max-height: min(52vh, 22rem);
-    max-height: min(52dvh, max(3.5rem, calc(100dvh - 11.25rem)));
-  }
-}
-
 @media (max-width: 23rem) {
   .audio-pill {
     gap: 0.4rem;
@@ -574,5 +563,236 @@ body:has(.capture-dialog[open]) {
   .audio-toggle {
     width: 2.35rem;
     height: 2.35rem;
+  }
+}
+
+
+.capture-dialog[data-mode='camera'] {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  display: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #101512;
+  color: #fff;
+}
+
+.capture-dialog[data-mode='camera'][open] {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 0;
+}
+
+[data-mode='camera'] .capture-stage {
+  grid-area: 1 / 1 / -1 / -1;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+}
+
+[data-mode='camera'] .capture-panel {
+  grid-area: 1 / 1;
+  min-height: 0;
+}
+
+[data-mode='camera'] .capture-panel video {
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: transparent;
+}
+
+[data-mode='camera'] .capture-header {
+  grid-area: 1 / 1;
+  align-self: start;
+  display: grid;
+  grid-template-columns: 2.75rem 1fr 2.75rem;
+  justify-items: center;
+  z-index: 1;
+  padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem 0;
+}
+
+[data-mode='camera'] .capture-header h2 {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+[data-mode='camera'] #close-capture {
+  grid-column: 3;
+}
+
+.camera-modes,
+[data-mode='camera'] .capture-actions,
+[data-mode='camera'] :is(#close-capture, #capture-status) {
+  border: 1px solid #ffffff38;
+  background: #17221ed9;
+  color: #fff;
+  box-shadow: 0 0.35rem 1.5rem #0004;
+  backdrop-filter: blur(18px);
+}
+
+.camera-modes:not([hidden]) {
+  grid-column: 2;
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.25rem;
+  border-radius: 2rem;
+}
+
+.camera-modes button {
+  min-height: 2.5rem;
+  padding: 0.25rem clamp(0.65rem, 4vw, 1.35rem);
+  border: 0;
+  border-radius: 2rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.camera-modes button[aria-pressed='true'] {
+  background: #f8fbfa;
+  color: #182621;
+}
+
+[data-mode='camera'] .capture-actions {
+  position: relative;
+  grid-area: 2 / 1;
+  justify-self: center;
+  justify-content: center;
+  min-width: min(16rem, 95vw);
+  min-height: 5.25rem;
+  margin-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  border-radius: 3rem;
+}
+
+[data-mode='camera'] #capture-status {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: center;
+  z-index: 1;
+  max-width: min(30rem, 88vw);
+  margin-bottom: 6.35rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 1rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+[data-mode='camera'] #capture-status:empty {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.camera-shutter {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.camera-shutter::before {
+  content: '';
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: #fff;
+}
+
+[data-camera-mode='video'] .camera-shutter::before {
+  background: #f79ca9;
+}
+
+[data-recording='recording'] .camera-shutter::before {
+  border-radius: 0.45rem;
+  transform: scale(0.66);
+}
+
+[data-recording='paused'] .camera-shutter::before {
+  transform: scale(0.82);
+}
+
+.camera-time,
+[data-mode='camera'] :is(#stop-recording, #record-video-device) {
+  position: absolute;
+}
+
+.camera-time {
+  left: 0.75rem;
+  width: 4rem;
+  text-align: center;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-mode='camera'] :is(#stop-recording, #record-video-device) {
+  right: 1rem;
+}
+
+.camera-shutter:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.camera-shutter:focus-visible,
+.camera-modes button:focus-visible,
+[data-mode='camera'] .editor-action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.editor-action, .camera-modes button, .camera-shutter, .audio-toggle, .photo-zoom, .photo-viewer button) {
+    transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, opacity 180ms ease, transform 150ms ease;
+  }
+
+  :is(.editor input, .editor textarea, .editor select, .wave-bars span, .photo-zoom-mark) {
+    transition: border-color 180ms ease, background-color 150ms ease, box-shadow 180ms ease, opacity 180ms ease;
+  }
+
+  .camera-shutter::before {
+    transition: background-color 180ms ease, border-radius 220ms ease, transform 220ms ease;
+  }
+
+  :is(.editor-action, .camera-modes button, .camera-shutter, .audio-toggle, .photo-zoom, .photo-viewer button):active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  [data-mode='camera'] #capture-status {
+    transition: opacity 180ms ease, visibility 180ms;
+  }
+
+  :is(.capture-dialog, .photo-viewer) {
+    opacity: 0;
+    transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete;
+  }
+
+  :is(.capture-dialog, .photo-viewer)[open] {
+    opacity: 1;
+  }
+
+  @starting-style {
+    :is(.capture-dialog, .photo-viewer)[open] {
+      opacity: 0;
+    }
+  }
+}
+
+@media (hover: hover) {
+  :is(.editor-action, .camera-modes button, .camera-shutter, .audio-toggle, .photo-viewer button):hover:not(:disabled) {
+    box-shadow: 0 0 0 2px #b9906280;
   }
 }

@@ -827,3 +827,24 @@ progress::-moz-progress-bar {
     display: none;
   }
 }
+
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.hero-action, .calendar-nav a, .calendar-footer a, .gift-dialog form button) {
+    transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 150ms ease;
+  }
+
+  :is(.hero-action, .calendar-nav a, .calendar-footer a, .gift-dialog form button):active {
+    transform: scale(0.96);
+  }
+
+  .gift[aria-busy='true'] {
+    filter: brightness(0.92);
+  }
+}
+
+@media (hover: hover) {
+  :is(.calendar-nav a, .calendar-footer a, .gift-dialog form button):hover {
+    box-shadow: 0 0 0 2px currentColor;
+  }
+}

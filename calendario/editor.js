@@ -1,5 +1,5 @@
 import { formatTime, makeWaveform } from './audio.js';
-import { audioFromFile, encodePhoto, mediaStream, recordMedia, stopStream, videoFromFile, visualFromFile } from './captura.js';
+import { audioFromFile, cameraSettings, encodePhoto, mediaStream, recordMedia, stopStream, videoFromFile, visualFromFile } from './captura.js';
 import { clearMedia, dailyLimit, dataSize, mediaElement, mediaNames, normalizeMessage } from './mensajes.js';
 
 const byId = (id) => document.getElementById(id);
@@ -13,14 +13,15 @@ const captureStatus = byId('capture-status');
 const closeButton = byId('close-capture');
 const cameraPanel = byId('camera-panel');
 const cameraPreview = byId('camera-preview');
-const takePhoto = byId('take-photo');
+const shutter = byId('camera-shutter');
+const cameraModes = byId('camera-modes');
+const modeButtons = [...cameraModes.querySelectorAll('button')];
+const cameraTime = byId('camera-time');
+const openCamera = byId('open-camera');
 const stopRecording = byId('stop-recording');
 const recordingPanel = byId('recording-panel');
-const recordingVideo = byId('recording-video');
-const recordingWave = byId('recording-wave');
-const recordingNote = byId('recording-note');
 const recordingTime = byId('recording-time');
-const updateWave = makeWaveform(recordingWave);
+const updateWave = makeWaveform(byId('recording-wave'));
 
 for (let day = 1; day <= 25; day++) dayPicker.add(new Option(`${day} de diciembre`, day));
 
@@ -180,13 +181,15 @@ for (const [button, input, prepare] of [
 ]) {
   const picker = byId(input);
   byId(button).addEventListener('click', () => picker.click());
-  picker.addEventListener('change', () => void addFiles(picker, prepare));
+  picker.addEventListener('change', () => {
+    if (button === 'record-video-device' && picker.files.length) closeCapture();
+    void addFiles(picker, prepare);
+  });
 }
 
 const captureOptions = {
-  photo: ['Tomar foto', 'Abriendo la cámara…', 'Cerrar cámara'],
+  camera: ['Cámara', 'Abriendo la cámara…', 'Cerrar cámara'],
   audio: ['Grabar audio', 'Activando el micrófono…', 'Descartar grabación'],
-  video: ['Grabar vídeo', 'Activando la cámara…', 'Descartar grabación'],
 };
 
 function openCapture(kind) {
@@ -200,10 +203,13 @@ function openCapture(kind) {
   captureStatus.textContent = loadingMessage;
   closeButton.setAttribute('aria-label', closeLabel);
   closeButton.title = closeLabel;
-  takePhoto.hidden = kind !== 'photo';
-  takePhoto.disabled = true;
-  stopRecording.hidden = kind === 'photo';
+  cameraModes.hidden = kind !== 'camera';
+  shutter.hidden = kind !== 'camera';
+  cameraTime.hidden = true;
+  stopRecording.hidden = kind !== 'audio';
   stopRecording.disabled = true;
+  byId('record-video-device').hidden = true;
+  if (kind === 'camera') setCameraMode(request, 'photo');
   captureDialog.showModal();
   syncControls();
   return request;
@@ -218,11 +224,11 @@ function closeCapture() {
   stopStream(request.stream);
   request.recording?.stop(true);
   cameraPreview.srcObject = null;
-  recordingVideo.srcObject = null;
   cameraPanel.hidden = true;
   recordingPanel.hidden = true;
   syncControls();
   if (captureDialog.open) captureDialog.close();
+  if (request.kind === 'camera') openCamera.focus({ preventScroll: true });
 }
 
 function finishCapture(message, error = false) {
@@ -242,11 +248,45 @@ function captureError(error, device) {
   return error.message || `No se pudo usar ${device}.`;
 }
 
-byId('open-camera').addEventListener('click', async () => {
-  const request = openCapture('photo');
+function setCameraMode(request, mode) {
+  request.mode = mode;
+  if (request.ready) captureStatus.textContent = '';
+  byId('record-video-device').hidden = mode !== 'video' || !request.nativeVideo;
+  syncCamera(request);
+}
+
+function syncCamera(request) {
+  const { mode, ready, working, recording } = request;
+  const state = request.recordingState;
+  captureDialog.dataset.cameraMode = mode;
+  captureDialog.dataset.recording = state ?? 'idle';
+  for (const button of modeButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.cameraMode === mode));
+    button.disabled = Boolean(working || recording);
+  }
+  shutter.disabled = !ready || Boolean(working);
+  shutter.setAttribute('aria-label', mode === 'photo' ? 'Tomar foto' : ({
+    recording: 'Pausar vídeo',
+    paused: 'Reanudar vídeo',
+  })[state] ?? 'Iniciar grabación de vídeo');
+  stopRecording.hidden = !recording;
+  stopRecording.disabled = Boolean(working);
+  cameraTime.hidden = !recording;
+}
+
+for (const button of modeButtons) {
+  button.addEventListener('click', () => {
+    if (capture?.kind === 'camera' && !capture.working && !capture.recording) {
+      setCameraMode(capture, button.dataset.cameraMode);
+    }
+  });
+}
+
+openCamera.addEventListener('click', async () => {
+  const request = openCapture('camera');
   if (!request) return;
   try {
-    const stream = await mediaStream({ video: { facingMode: { ideal: 'environment' } } });
+    const stream = await mediaStream({ video: cameraSettings });
     if (capture !== request) {
       stopStream(stream);
       return;
@@ -255,49 +295,71 @@ byId('open-camera').addEventListener('click', async () => {
     cameraPanel.hidden = false;
     cameraPreview.srcObject = stream;
   } catch (error) {
-    if (capture === request) finishCapture(captureError(error, 'la cámara'), true);
+    if (capture === request) {
+      request.nativeVideo = true;
+      byId('record-video-device').hidden = false;
+      captureStatus.textContent = captureError(error, 'la cámara');
+    }
   }
 });
 
 cameraPreview.addEventListener('playing', () => {
-  if (!capture?.stream) return;
-  takePhoto.disabled = false;
-  captureStatus.textContent = 'Encuadra la imagen y toma la foto.';
+  if (!capture?.stream || capture.ready) return;
+  capture.ready = true;
+  captureStatus.textContent = '';
+  syncCamera(capture);
 });
 
-takePhoto.addEventListener('click', async () => {
-  const request = capture;
-  takePhoto.disabled = true;
+async function takePhoto(request) {
+  request.working = true;
+  syncCamera(request);
   captureStatus.textContent = 'Preparando la foto…';
 
   try {
-    const entry = await encodePhoto(cameraPreview, cameraPreview.videoWidth, cameraPreview.videoHeight, 'Foto de cámara');
-    if (capture !== request) return;
-    addMedia(entry);
-    showMedia();
-    finishCapture('Foto lista para guardar.');
+    addCapturedEntry(request, await encodePhoto(cameraPreview, cameraPreview.videoWidth, cameraPreview.videoHeight, 'Foto de cámara'), 'Foto lista para guardar.');
   } catch (error) {
     if (capture === request) finishCapture(error.message, true);
   }
-});
+}
 
-async function startRecording(kind) {
+function addCapturedEntry(request, entry, message) {
+  if (capture !== request) return;
+  request.recording = null;
+  if (entry) {
+    addMedia(entry);
+    showMedia();
+  }
+  finishCapture(entry ? message : 'Grabación descartada.');
+}
+
+async function startRecording(kind, request) {
   const isVideo = kind === 'video';
   const fallback = byId(isVideo ? 'record-video-device' : 'record-audio-device');
   const maxBytes = availableMediaBytes();
   if (maxBytes <= 0) {
-    report('Ya alcanzaste el límite de 8 MB de archivos por regalo.', true);
+    const message = 'Ya alcanzaste el límite de 8 MB de archivos por regalo.';
+    if (request) captureStatus.textContent = message;
+    else report(message, true);
     return;
   }
-  const request = openCapture(kind);
+  request ??= openCapture('audio');
   if (!request) return;
+  if (isVideo) {
+    request.working = true;
+    syncCamera(request);
+    captureStatus.textContent = 'Preparando la grabación…';
+  }
 
   try {
     const session = await recordMedia(kind, maxBytes, (peaks, seconds) => {
       if (capture !== request) return;
-      if (!isVideo) updateWave(peaks);
-      recordingTime.textContent = formatTime(seconds);
-    }, request.controller.signal);
+      if (isVideo) {
+        cameraTime.textContent = formatTime(seconds);
+      } else {
+        updateWave(peaks);
+        recordingTime.textContent = formatTime(seconds);
+      }
+    }, request.controller.signal, request.stream);
     if (capture !== request) {
       session.stop(true);
       void session.finished.catch(() => {});
@@ -305,43 +367,71 @@ async function startRecording(kind) {
     }
     request.recording = session;
     fallback.hidden = true;
-    stopRecording.disabled = false;
-    recordingTime.textContent = '0:00';
-    recordingWave.hidden = isVideo;
-    if (!isVideo) updateWave('');
-    recordingVideo.hidden = !isVideo;
-    const hasSound = session.stream.getAudioTracks().length > 0;
-    recordingNote.hidden = !isVideo || hasSound;
-    recordingPanel.hidden = false;
-    if (isVideo) recordingVideo.srcObject = session.stream;
-    captureStatus.textContent = isVideo ? 'Grabando vídeo…' : 'Grabando audio…';
 
-    const entry = await session.finished;
-    if (capture !== request) return;
-    request.recording = null;
-    if (entry) {
-      addMedia(entry);
-      showMedia();
+    if (isVideo) {
+      request.working = false;
+      request.recordingState = 'recording';
+      cameraTime.textContent = '0:00';
+      const hasSound = session.stream.getAudioTracks().length > 0;
+      request.videoLabel = hasSound ? 'Grabando vídeo…' : 'Grabando vídeo sin sonido…';
+      captureStatus.textContent = request.videoLabel;
+      syncCamera(request);
+    } else {
+      stopRecording.disabled = false;
+      recordingTime.textContent = '0:00';
+      updateWave('');
+      recordingPanel.hidden = false;
+      captureStatus.textContent = 'Grabando audio…';
     }
-    finishCapture(entry ? 'Grabación lista para guardar.' : 'Grabación descartada.');
+
+    addCapturedEntry(request, await session.finished, 'Grabación lista para guardar.');
   } catch (error) {
     if (capture !== request) return;
-    fallback.hidden = Boolean(request.recording);
-    finishCapture(captureError(error, isVideo ? 'la cámara' : 'el micrófono'), true);
+    if (isVideo && !request.recording) {
+      request.working = false;
+      request.nativeVideo = true;
+      fallback.hidden = false;
+      captureStatus.textContent = captureError(error, 'la cámara');
+      syncCamera(request);
+    } else {
+      fallback.hidden = Boolean(request.recording);
+      finishCapture(captureError(error, isVideo ? 'la cámara' : 'el micrófono'), true);
+    }
   }
 }
 
+shutter.addEventListener('click', () => {
+  const request = capture;
+  if (!request?.ready || request.working) return;
+  if (request.mode === 'photo') {
+    void takePhoto(request);
+  } else if (!request.recording) {
+    void startRecording('video', request);
+  } else {
+    try {
+      request.recordingState = request.recording.togglePause();
+      if (request.recordingState === 'inactive') return;
+      captureStatus.textContent = request.recordingState === 'paused' ? 'Vídeo en pausa.' : request.videoLabel;
+      syncCamera(request);
+    } catch (error) {
+      finishCapture(captureError(error, 'la cámara'), true);
+    }
+  }
+});
+
 byId('start-recording').addEventListener('click', () => void startRecording('audio'));
-byId('record-video').addEventListener('click', () => void startRecording('video'));
 
 stopRecording.addEventListener('click', () => {
+  if (!capture?.recording) return;
+  capture.working = true;
+  shutter.disabled = true;
   stopRecording.disabled = true;
   captureStatus.textContent = 'Preparando la grabación…';
-  capture?.recording?.stop();
+  capture.recording.stop();
 });
 
 function cancelCapture() {
-  if (capture) finishCapture(capture.kind === 'photo' ? 'Cámara cerrada.' : 'Grabación descartada.');
+  if (capture) finishCapture(capture.kind === 'camera' && !capture.recording ? 'Cámara cerrada.' : 'Grabación descartada.');
 }
 
 closeButton.addEventListener('click', cancelCapture);
@@ -364,3 +454,4 @@ async function connect() {
 }
 
 void connect();
+

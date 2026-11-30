@@ -9,7 +9,7 @@ const videoTypes = {
   mp4: 'video/mp4', webm: 'video/webm', ogv: 'video/ogg', mov: 'video/quicktime',
   m4v: 'video/x-m4v', '3gp': 'video/3gpp', '3g2': 'video/3gpp2',
 };
-const cameraSettings = {
+export const cameraSettings = {
   facingMode: { ideal: 'environment' },
   width: { ideal: 640 },
   height: { ideal: 480 },
@@ -119,7 +119,7 @@ function makeRecorder(stream, video) {
   return new MediaRecorder(stream, bitrates);
 }
 
-export async function recordMedia(kind, maxBytes, onMeter, signal) {
+export async function recordMedia(kind, maxBytes, onMeter, signal, cameraStream) {
   if (!window.MediaRecorder) throw new Error('Este navegador no admite la grabación desde la página.');
   if (maxBytes <= 0) throw new Error('Ya alcanzaste el límite de 8 MB de archivos por regalo.');
 
@@ -129,22 +129,20 @@ export async function recordMedia(kind, maxBytes, onMeter, signal) {
   let context;
   let analyzer;
   let stream;
+  let ownedStream;
   let frame;
 
   const cleanup = () => {
     cancelAnimationFrame(frame);
-    stopStream(stream);
+    stopStream(ownedStream);
     if (context && context.state !== 'closed') void context.close().catch(() => {});
   };
 
   try {
-    const permission = video
-      ? mediaStream({ audio: true, video: cameraSettings }).catch((error) => {
-        if (signal?.aborted) throw error;
-        if (!['NotAllowedError', 'PermissionDeniedError', 'NotFoundError', 'NotReadableError', 'SecurityError'].includes(error.name)) throw error;
-        return mediaStream({ video: cameraSettings });
-      })
-      : mediaStream({ audio: true });
+    const permission = mediaStream({ audio: true }).catch((error) => {
+      if (!video || signal?.aborted || !['NotAllowedError', 'PermissionDeniedError', 'NotFoundError', 'NotReadableError', 'SecurityError'].includes(error.name)) throw error;
+      return null;
+    });
 
     // Request permission before setting up the optional waveform.
     const Audio = window.AudioContext ?? window.webkitAudioContext;
@@ -157,8 +155,9 @@ export async function recordMedia(kind, maxBytes, onMeter, signal) {
       }
     }
 
-    stream = await permission;
+    ownedStream = await permission;
     if (signal?.aborted) throw new DOMException('Captura cancelada.', 'AbortError');
+    stream = video ? new MediaStream([...cameraStream.getVideoTracks(), ...(ownedStream?.getAudioTracks() ?? [])]) : ownedStream;
     if (context) {
       try {
         analyzer = context.createAnalyser();
@@ -177,13 +176,16 @@ export async function recordMedia(kind, maxBytes, onMeter, signal) {
     let lastSample = -Infinity;
     let discarded = false;
     const start = performance.now();
+    let pausedAt = null;
+    let pausedDuration = 0;
+    const elapsed = (time) => Math.max(0, ((pausedAt ?? time) - start - pausedDuration) / 1000);
 
     const finished = new Promise((resolve, reject) => {
       recorder.addEventListener('dataavailable', ({ data }) => {
         if (data.size === 0) return;
         chunks.push(data);
         accumulated += data.size;
-        if (accumulated >= reduceAt && recorder.state === 'recording') recorder.stop();
+        if (accumulated >= reduceAt && recorder.state !== 'inactive') recorder.stop();
       });
 
       recorder.addEventListener('error', () => {
@@ -192,7 +194,7 @@ export async function recordMedia(kind, maxBytes, onMeter, signal) {
       }, { once: true });
 
       recorder.addEventListener('stop', async () => {
-        const duration = (performance.now() - start) / 1000;
+        const duration = elapsed(performance.now());
         cleanup();
         if (discarded) {
           resolve(null);
@@ -225,7 +227,7 @@ export async function recordMedia(kind, maxBytes, onMeter, signal) {
           levels.push(Math.min(1, Math.sqrt(power) * 5));
         }
         const waveform = levels.slice(-waveLength).map((level) => Math.round(level * 9)).join('');
-        onMeter(waveform.padStart(waveLength, '0'), (time - start) / 1000);
+        onMeter(waveform.padStart(waveLength, '0'), elapsed(time));
         lastSample = time;
       }
       frame = requestAnimationFrame(sample);
@@ -236,6 +238,17 @@ export async function recordMedia(kind, maxBytes, onMeter, signal) {
     return {
       stream,
       finished,
+      togglePause() {
+        if (recorder.state === 'recording') {
+          recorder.pause();
+          pausedAt = performance.now();
+        } else if (recorder.state === 'paused') {
+          recorder.resume();
+          pausedDuration += performance.now() - pausedAt;
+          pausedAt = null;
+        }
+        return recorder.state;
+      },
       stop(discard = false) {
         discarded ||= discard;
         if (recorder.state !== 'inactive') recorder.stop();
@@ -247,3 +260,4 @@ export async function recordMedia(kind, maxBytes, onMeter, signal) {
     throw error;
   }
 }
+
