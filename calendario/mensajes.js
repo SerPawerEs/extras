@@ -32,6 +32,7 @@ export function normalizeMessage(value) {
         kind: entry.kind,
         data: entry.data,
         name: typeof entry.name === 'string' ? entry.name.slice(0, 120) : '',
+        ...(entry.kind === 'photo' && entry.puzzle === true && { puzzle: true }),
         ...(entry.kind === 'audio' && /^[0-9]{48}$/.test(entry.waveform) && { waveform: entry.waveform }),
         ...(entry.kind === 'audio' && Number.isFinite(entry.duration) && entry.duration > 0 && { duration: entry.duration }),
       })),
@@ -101,3 +102,4 @@ export function clearMedia(container) {
   container.querySelectorAll('audio, video').forEach((player) => player.pause());
   container.replaceChildren();
 }
+

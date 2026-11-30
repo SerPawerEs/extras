@@ -1,3 +1,4 @@
+import { photoPuzzle } from './rompecabezas.js';
 import { clearMedia, mediaElement, mediaNames, normalizeMessage } from './mensajes.js';
 
 const gifts = [
@@ -237,7 +238,11 @@ function showGiftDialog(day, title, message, button, media = [], loadFailed = fa
   const mediaCounts = { photo: 0, audio: 0, video: 0 };
   for (const entry of media) {
     const count = ++mediaCounts[entry.kind];
-    giftMedia.append(mediaElement(entry, `${mediaNames[entry.kind]} del regalo ${count}`));
+    const label = `${mediaNames[entry.kind]} del regalo ${count}`;
+    const renderPhoto = () => mediaElement(entry, label);
+    giftMedia.append(entry.puzzle
+      ? photoPuzzle(entry.data, `${storagePrefix}rompecabezas:${displayedYear}:${day}:`, label, renderPhoto)
+      : mediaElement(entry, label));
   }
   dialogButton.textContent = button ? 'Cerrar regalo' : 'Entendido';
   dialog.showModal();
@@ -328,3 +333,4 @@ if (simulatedDay === null) {
 }
 
 refreshCalendar();
+

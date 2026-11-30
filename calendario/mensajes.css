@@ -269,7 +269,7 @@
   font-weight: 650;
 }
 
-.editor input:not([type='file'], [type='range']),
+.editor input:not([type='file'], [type='range'], [type='checkbox']),
 .editor textarea,
 .editor select {
   width: 100%;
@@ -794,5 +794,72 @@ body:has(.capture-dialog[open]) {
 @media (hover: hover) {
   :is(.editor-action, .camera-modes button, .camera-shutter, .audio-toggle, .photo-viewer button):hover:not(:disabled) {
     box-shadow: 0 0 0 2px #b9906280;
+  }
+}
+
+.editor .puzzle-option {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.puzzle-option input {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  flex: none;
+  accent-color: var(--fir);
+}
+
+.photo-puzzle {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.photo-puzzle p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.puzzle-status:empty {
+  position: absolute;
+}
+
+.puzzle-board {
+  display: grid;
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+  width: min(100%, 24rem);
+  aspect-ratio: 1;
+  justify-self: center;
+  gap: 0.2rem;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  background: #182d23;
+}
+
+.puzzle-board button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background-repeat: no-repeat;
+  background-image: var(--puzzle-image);
+  background-size: 300% 300%;
+  cursor: pointer;
+}
+
+.puzzle-board button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px #ebcb87, inset 0 0 1rem #241b10;
+}
+
+.puzzle-board button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -5px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .puzzle-board button {
+    transition: box-shadow 160ms ease;
   }
 }

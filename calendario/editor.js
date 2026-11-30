@@ -70,6 +70,21 @@ function showMedia() {
     caption.className = 'editor-media-name';
     caption.textContent = label;
     item.append(caption, mediaElement(entry, label), button);
+    if (entry.kind === 'photo') {
+      const option = document.createElement('label');
+      option.className = 'puzzle-option';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = entry.puzzle === true;
+      const description = document.createElement('span');
+      description.textContent = 'Convertir en rompecabezas (3 × 3)';
+      checkbox.addEventListener('change', () => {
+        entry.puzzle = checkbox.checked;
+        dirty = true;
+      });
+      option.append(checkbox, description);
+      item.append(option);
+    }
     mediaList.append(item);
   });
 }

@@ -848,3 +848,24 @@ progress::-moz-progress-bar {
     box-shadow: 0 0 0 2px currentColor;
   }
 }
+
+* {
+  scrollbar-color: #8b7450 transparent;
+  scrollbar-width: thin;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 0.6rem;
+    height: 0.6rem;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 1rem;
+    background: #8b7450;
+  }
+}
