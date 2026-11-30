@@ -87,11 +87,10 @@ export function photoPuzzle(data, storagePrefix, label, renderPhoto) {
     draw(index);
 
     if (isSolved(order)) {
-      solvedInSession.add(key);
       try {
         localStorage.setItem(key, '1');
       } catch {
-        // Completion is still remembered for this session.
+        solvedInSession.add(key);
       }
       const photo = renderPhoto();
       board.replaceWith(photo);

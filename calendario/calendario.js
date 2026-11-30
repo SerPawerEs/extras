@@ -1,5 +1,5 @@
 import { photoPuzzle } from './rompecabezas.js';
-import { clearMedia, mediaElement, mediaNames, normalizeMessage } from './mensajes.js';
+import { calendarStoragePrefix, clearMedia, mediaElement, mediaNames, normalizeMessage } from './mensajes.js';
 
 const gifts = [
   ['Luces encendidas', 'Enciende las luces del árbol o de una ventana y tómate un minuto para disfrutarlas.'],
@@ -37,7 +37,7 @@ const giftsUrl = new URL('regalos/', homeUrl);
 const simulatedDay = isSimulation && /^(?:0?[1-9]|1\d|2[0-5])$/.test(dayQuery)
   ? Number(dayQuery)
   : null;
-const storagePrefix = simulatedDay === null ? 'calendario-adviento:' : 'calendario-adviento:prueba:';
+const storagePrefix = simulatedDay === null ? calendarStoragePrefix : `${calendarStoragePrefix}prueba:`;
 const giftStatusLabels = {
   future: 'Bloqueado por fecha',
   waiting: 'Requiere abrir el regalo anterior',

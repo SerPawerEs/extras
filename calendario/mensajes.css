@@ -367,7 +367,7 @@
   padding: 0;
 }
 
-.editor-icon-button svg {
+:is(.editor-icon-button, .attachment-options) svg {
   width: 1.35rem;
   height: 1.35rem;
   fill: none;
@@ -885,6 +885,9 @@ body:has(.capture-dialog[open]) {
 }
 
 .attachment-options .editor-action {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   width: 100%;
   min-height: 2.75rem;
   text-align: start;
@@ -926,4 +929,17 @@ body:has(.capture-dialog[open]) {
   .puzzle-board button {
     transition: box-shadow 160ms ease, background-position 180ms ease;
   }
+}
+
+.attachment-options svg {
+  flex: none;
+}
+
+.editor-local-progress {
+  margin-top: 1rem;
+}
+
+#reset-status:empty {
+  margin: 0;
+  min-height: 0;
 }

@@ -1,6 +1,6 @@
 import { formatTime, makeWaveform } from './audio.js';
 import { audioFromFile, cameraSettings, encodePhoto, mediaStream, photoFromFile, recordMedia, stopStream, videoFromFile } from './captura.js';
-import { clearMedia, dailyLimit, dataSize, mediaElement, mediaNames, normalizeMessage } from './mensajes.js';
+import { calendarStoragePrefix, clearMedia, dailyLimit, dataSize, mediaElement, mediaNames, normalizeMessage } from './mensajes.js';
 
 const byId = (id) => document.getElementById(id);
 const form = byId('message-form');
@@ -52,6 +52,22 @@ function report(message, error = false) {
   status.textContent = message;
   status.classList.toggle('is-error', error);
 }
+
+byId('reset-progress').addEventListener('click', () => {
+  if (!window.confirm('¿Reiniciar todos los regalos abiertos y los rompecabezas resueltos que guarda este navegador?')) return;
+  const resetStatus = byId('reset-status');
+  try {
+    for (let index = localStorage.length - 1; index >= 0; index--) {
+      const key = localStorage.key(index);
+      if (key?.startsWith(calendarStoragePrefix)) localStorage.removeItem(key);
+    }
+    resetStatus.textContent = 'Se reinició el progreso local del calendario.';
+    resetStatus.classList.remove('is-error');
+  } catch {
+    resetStatus.textContent = 'El navegador no permitió reiniciar el progreso local.';
+    resetStatus.classList.add('is-error');
+  }
+});
 
 function showMedia() {
   clearMedia(mediaList);

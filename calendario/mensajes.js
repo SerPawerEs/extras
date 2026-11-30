@@ -1,5 +1,7 @@
 import { makePlayer } from './audio.js';
 
+export const calendarStoragePrefix = 'calendario-adviento:';
+
 export const photoLimit = 2 * 1024 * 1024;
 export const audioLimit = 5 * 1024 * 1024;
 export const dailyLimit = 8 * 1024 * 1024;
