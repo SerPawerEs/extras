@@ -7,7 +7,7 @@
   --serif: Georgia, 'Times New Roman', serif;
   font-family: system-ui, sans-serif;
   color: var(--ink);
-  background: #f8f3e9;
+  background: #132d26;
 }
 
 *, *::before, *::after {
@@ -108,13 +108,19 @@ button {
   min-height: 100vh;
   min-height: 100svh;
   color: var(--cream);
-  background:
-    radial-gradient(circle, #f8d59961 1px, transparent 1.7px) 0 0 / 41px 41px,
-    radial-gradient(circle, #f9e6cb37 1px, transparent 1.7px) 18px 18px / 41px 41px,
+}
+
+:root:has(.gifts-page) {
+  background-color: #132d26;
+  background-image:
+    radial-gradient(circle, #f8d59961 1px, transparent 1.7px),
+    radial-gradient(circle, #f9e6cb37 1px, transparent 1.7px),
     radial-gradient(ellipse at 102% 4%, #7e314b, transparent 52%),
     radial-gradient(ellipse at -5% 13%, #3f6546, transparent 46%),
     radial-gradient(ellipse at -14% 92%, #713144, transparent 55%),
     linear-gradient(155deg, #132d26, #214438 56%, #252838);
+  background-position: 0 0, 18px 18px, 0 0, 0 0, 0 0, 0 0;
+  background-size: 41px 41px, 41px 41px, auto, auto, auto, auto;
 }
 
 .calendar {
