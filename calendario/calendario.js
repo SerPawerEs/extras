@@ -75,7 +75,7 @@ document.querySelector('#app').innerHTML = `
       <h2 id="gift-title" tabindex="-1" autofocus></h2>
       <p id="gift-message"></p>
       <p class="gift-load-status" role="status" hidden></p>
-      <div class="gift-media" aria-label="Imágenes, vídeos y audios del regalo"></div>
+      <div class="gift-media" aria-label="Contenido del regalo"></div>
       <form method="dialog"><button></button></form>
     </div>
     <div class="gift-wrap" aria-hidden="true">
@@ -223,7 +223,7 @@ function animateUnwrapping(button, origin) {
   dialog.classList.add('is-unwrapping');
 }
 
-function showGiftDialog(day, title, message, button, media = [], loadFailed = false) {
+function showGiftDialog(day, title, message, button, items = [], loadFailed = false) {
   dialog.classList.remove('is-unwrapping');
   dialog.dataset.presentation = button ? (day === christmasDay ? 'christmas' : 'gift') : 'notice';
   const origin = button && !reducedMotion.matches ? button.getBoundingClientRect() : null;
@@ -236,7 +236,14 @@ function showGiftDialog(day, title, message, button, media = [], loadFailed = fa
   giftLoadStatus.textContent = loadFailed ? 'No se pudo consultar el mensaje de Firebase. Puedes abrir el regalo de nuevo para reintentar.' : '';
   clearMedia(giftMedia);
   const mediaCounts = { photo: 0, audio: 0, video: 0 };
-  for (const entry of media) {
+  for (const entry of items) {
+    if (entry.kind === 'text') {
+      const paragraph = document.createElement('p');
+      paragraph.className = 'gift-text-message';
+      paragraph.textContent = entry.text;
+      giftMedia.append(paragraph);
+      continue;
+    }
     const count = ++mediaCounts[entry.kind];
     const label = `${mediaNames[entry.kind]} del regalo ${count}`;
     const renderPhoto = () => mediaElement(entry, label);
@@ -299,11 +306,11 @@ giftList.addEventListener('click', async (event) => {
   const state = giftState(day);
   if (showLockedGift(day, state)) return;
   const [defaultTitle, defaultMessage] = gifts[day - 1];
-  const hasCustom = custom && (custom.title || custom.text || custom.media.length);
+  const hasCustom = custom && (custom.title || custom.items.length);
 
   if (hasCustom) {
     const title = custom.title || (day === christmasDay ? defaultTitle : 'Un regalo de Adviento');
-    showGiftDialog(day, title, custom.text, button, custom.media);
+    showGiftDialog(day, title, '', button, custom.items);
   } else {
     showGiftDialog(day, defaultTitle, defaultMessage, button, [], custom === null);
   }
@@ -333,4 +340,5 @@ if (simulatedDay === null) {
 }
 
 refreshCalendar();
+
 

@@ -19,25 +19,36 @@ export function dataSize(data) {
   return Math.floor(base64.length * 3 / 4) - (base64.endsWith('==') ? 2 : Number(base64.endsWith('=')));
 }
 
+function entries(value) {
+  return value && typeof value === 'object' ? Object.values(value) : [];
+}
+
+function normalizeItem(entry) {
+  if (entry?.kind === 'text') {
+    const text = typeof entry.text === 'string' ? entry.text.trim().slice(0, 6000) : '';
+    return text ? { kind: 'text', text } : null;
+  }
+  if (typeof entry?.data !== 'string' || !Object.hasOwn(mediaFormats, entry.kind)) return null;
+  const { pattern, limit } = mediaFormats[entry.kind];
+  const bytes = dataSize(entry.data);
+  if (!pattern.test(entry.data) || bytes <= 0 || bytes > limit) return null;
+  return {
+    kind: entry.kind,
+    data: entry.data,
+    name: typeof entry.name === 'string' ? entry.name.trim().slice(0, 120) : '',
+    ...(entry.kind === 'photo' && entry.puzzle === true && { puzzle: true }),
+    ...(entry.kind === 'audio' && /^[0-9]{48}$/.test(entry.waveform) && { waveform: entry.waveform }),
+    ...(entry.kind === 'audio' && Number.isFinite(entry.duration) && entry.duration > 0 && { duration: entry.duration }),
+  };
+}
+
 export function normalizeMessage(value) {
+  const items = value?.items && typeof value.items === 'object'
+    ? entries(value.items)
+    : [{ kind: 'text', text: value?.text }, ...entries(value?.media)];
   return {
     title: typeof value?.title === 'string' ? value.title.trim().slice(0, 120) : '',
-    text: typeof value?.text === 'string' ? value.text.trim().slice(0, 6000) : '',
-    media: (value?.media && typeof value.media === 'object' ? Object.values(value.media) : [])
-      .filter((entry) => {
-        if (typeof entry?.data !== 'string' || !Object.hasOwn(mediaFormats, entry.kind)) return false;
-        const { pattern, limit } = mediaFormats[entry.kind];
-        const bytes = dataSize(entry.data);
-        return pattern.test(entry.data) && bytes > 0 && bytes <= limit;
-      })
-      .map((entry) => ({
-        kind: entry.kind,
-        data: entry.data,
-        name: typeof entry.name === 'string' ? entry.name.slice(0, 120) : '',
-        ...(entry.kind === 'photo' && entry.puzzle === true && { puzzle: true }),
-        ...(entry.kind === 'audio' && /^[0-9]{48}$/.test(entry.waveform) && { waveform: entry.waveform }),
-        ...(entry.kind === 'audio' && Number.isFinite(entry.duration) && entry.duration > 0 && { duration: entry.duration }),
-      })),
+    items: items.map(normalizeItem).filter(Boolean),
   };
 }
 
@@ -104,4 +115,5 @@ export function clearMedia(container) {
   container.querySelectorAll('audio, video').forEach((player) => player.pause());
   container.replaceChildren();
 }
+
 

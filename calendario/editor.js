@@ -7,13 +7,27 @@ const form = byId('message-form');
 const fields = byId('editor-fields');
 const dayPicker = byId('editor-day');
 const status = byId('editor-status');
-const mediaList = byId('editor-media');
+const chatList = byId('editor-media');
+const history = byId('chat-history');
+const composer = byId('chat-composer');
+const draftInput = form.elements.text;
+const titleInput = form.elements.title;
+const addMessage = byId('add-message');
+const saveChat = byId('save-chat');
+const editDialog = byId('edit-chat-item');
+const editText = byId('edit-text');
+const editName = byId('edit-name');
+const editPuzzle = byId('edit-puzzle');
+const startAudio = byId('start-recording');
+const finishAudio = byId('finish-audio');
 const attachmentPicker = byId('attachment-picker');
 const attachmentToggle = byId('toggle-attachments');
 const attachmentOptions = byId('attachment-options');
 const captureDialog = byId('capture-dialog');
 const captureStatus = byId('capture-status');
 const closeButton = byId('close-capture');
+closeButton.setAttribute('aria-label', 'Cerrar cámara');
+closeButton.title = 'Cerrar cámara';
 const cameraPanel = byId('camera-panel');
 const cameraPreview = byId('camera-preview');
 const shutter = byId('camera-shutter');
@@ -26,12 +40,13 @@ const recordingPanel = byId('recording-panel');
 const recordingTime = byId('recording-time');
 const updateWave = makeWaveform(byId('recording-wave'));
 
-for (let day = 1; day <= 25; day++) dayPicker.add(new Option(`${day} de diciembre`, day));
+for (let day = 1; day <= 25; day++) dayPicker.add(new Option(String(day), day));
 
 let backend;
 let currentDay = 1;
 let version = 0;
-let media = [];
+let items = [];
+let editingItem;
 let capture;
 let busy = false;
 let loaded = false;
@@ -40,7 +55,11 @@ let dirty = false;
 function syncControls() {
   fields.disabled = !loaded || busy || Boolean(capture);
   dayPicker.disabled = busy || Boolean(capture);
+  titleInput.disabled = fields.disabled;
+  saveChat.disabled = fields.disabled;
+  chatList.inert = fields.disabled;
   if (fields.disabled) setAttachmentOptions(false);
+  addMessage.hidden = !draftInput.value.trim();
 }
 
 function setBusy(value) {
@@ -69,64 +88,154 @@ byId('reset-progress').addEventListener('click', () => {
   }
 });
 
-function showMedia() {
-  clearMedia(mediaList);
-
-  media.forEach((entry, index) => {
-    const label = entry.name || `${mediaNames[entry.kind]} ${index + 1}`;
+function showMessages({ scrollToEnd = false, focusIndex } = {}) {
+  clearMedia(chatList);
+  for (const [index, entry] of items.entries()) {
     const item = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'editor-action editor-icon-button';
-    button.innerHTML = '<svg aria-hidden="true"><use href="#icon-close"/></svg>';
-    button.setAttribute('aria-label', `Quitar ${label}`);
-    button.title = `Quitar ${label}`;
-    button.addEventListener('click', () => {
-      media.splice(index, 1);
-      dirty = true;
-      showMedia();
-    });
-    const caption = document.createElement('p');
-    caption.className = 'editor-media-name';
-    caption.textContent = label;
-    item.append(caption, mediaElement(entry, label), button);
-    if (entry.kind === 'photo') {
-      const option = document.createElement('label');
-      option.className = 'puzzle-option';
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.checked = entry.puzzle === true;
-      const description = document.createElement('span');
-      description.textContent = 'Convertir en rompecabezas (3 × 3)';
-      checkbox.addEventListener('change', () => {
-        entry.puzzle = checkbox.checked;
-        dirty = true;
-      });
-      option.append(checkbox, description);
-      item.append(option);
+    item.className = 'chat-message';
+    const content = document.createElement('div');
+    content.className = 'chat-message-content';
+    if (entry.kind === 'text') {
+      const paragraph = document.createElement('p');
+      paragraph.className = 'chat-message-text';
+      paragraph.textContent = entry.text;
+      content.append(paragraph);
+    } else {
+      const label = entry.name || mediaNames[entry.kind];
+      const caption = document.createElement('p');
+      caption.className = 'editor-media-name';
+      caption.textContent = entry.puzzle ? `${label} · Rompecabezas` : label;
+      content.append(caption, mediaElement(entry, label));
     }
-    mediaList.append(item);
-  });
+
+    const menu = document.createElement('details');
+    menu.className = 'chat-message-menu';
+    const toggle = document.createElement('summary');
+    toggle.textContent = '⋯';
+    toggle.setAttribute('aria-label', `Gestionar mensaje ${index + 1}`);
+    const actions = document.createElement('div');
+    actions.className = 'chat-message-actions';
+    const move = (offset) => {
+      const target = index + offset;
+      [items[index], items[target]] = [items[target], items[index]];
+      dirty = true;
+      showMessages({ focusIndex: target });
+    };
+    for (const [label, action, disabled] of [
+      ['Editar', () => editItem(entry, index)],
+      ['Eliminar', () => {
+        items.splice(index, 1);
+        dirty = true;
+        showMessages({ focusIndex: Math.min(index, items.length - 1) });
+      }],
+      ['Subir', () => move(-1), index === 0],
+      ['Bajar', () => move(1), index === items.length - 1],
+    ]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'editor-action';
+      button.textContent = label;
+      button.disabled = Boolean(disabled);
+      button.addEventListener('click', () => {
+        menu.open = false;
+        action();
+      });
+      actions.append(button);
+    }
+    menu.append(toggle, actions);
+    item.append(content, menu);
+    chatList.append(item);
+  }
+
+  if (scrollToEnd) history.scrollTop = history.scrollHeight;
+  if (focusIndex !== undefined) {
+    const target = chatList.children[focusIndex]?.querySelector('summary') ?? draftInput;
+    target.focus();
+  }
 }
 
+function editItem(entry, index) {
+  editingItem = { entry, index };
+  const isText = entry.kind === 'text';
+  byId('edit-text-field').hidden = !isText;
+  byId('edit-name-field').hidden = isText;
+  byId('edit-puzzle-field').hidden = entry.kind !== 'photo';
+  editText.value = isText ? entry.text : '';
+  editText.required = isText;
+  editText.setCustomValidity('');
+  editName.value = entry.name ?? '';
+  editPuzzle.checked = entry.puzzle === true;
+  editDialog.showModal();
+  (isText ? editText : editName).focus();
+}
+
+editText.addEventListener('input', () => editText.setCustomValidity(''));
+editDialog.querySelector('form').addEventListener('submit', (event) => {
+  if (event.submitter?.value === 'cancel' || !editingItem) return;
+  const { entry } = editingItem;
+  if (entry.kind === 'text') {
+    if (!editText.value.trim()) {
+      event.preventDefault();
+      editText.setCustomValidity('Escribe un mensaje.');
+      editText.reportValidity();
+      return;
+    }
+    entry.text = editText.value.trim();
+  } else {
+    entry.name = editName.value.trim();
+    if (entry.kind === 'photo') entry.puzzle = editPuzzle.checked;
+  }
+  dirty = true;
+});
+editDialog.addEventListener('close', () => {
+  const index = editingItem?.index;
+  editingItem = null;
+  showMessages({ focusIndex: index });
+});
+
+chatList.addEventListener('click', (event) => {
+  const current = event.target.closest('details');
+  for (const menu of chatList.querySelectorAll('details[open]')) {
+    if (menu !== current) menu.open = false;
+  }
+});
+chatList.addEventListener('keydown', (event) => {
+  const menu = event.target.closest('details[open]');
+  if (event.key === 'Escape' && menu) {
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  }
+});
+
 function availableMediaBytes() {
-  return dailyLimit - media.reduce((total, item) => total + dataSize(item.data), 0);
+  return dailyLimit - items.reduce((total, item) => total + (item.kind === 'text' ? 0 : dataSize(item.data)), 0);
 }
 
 function addMedia(entry) {
   if (dataSize(entry.data) > availableMediaBytes()) throw new Error('Los archivos de un regalo pueden pesar hasta 8 MB en total.');
-  media.push(entry);
+  items.push(entry);
   dirty = true;
+}
+
+function appendDraft() {
+  const text = draftInput.value.trim();
+  if (!text) return;
+  items.push({ kind: 'text', text });
+  draftInput.value = '';
+  dirty = true;
+  addMessage.hidden = true;
+  showMessages({ scrollToEnd: true });
 }
 
 async function selectDay(day) {
   const ticket = ++version;
   currentDay = day;
   dayPicker.value = String(day);
-  form.elements.title.value = '';
-  form.elements.text.value = '';
-  media = [];
-  showMedia();
+  titleInput.value = '';
+  draftInput.value = '';
+  items = [];
+  showMessages();
+  history.scrollTop = 0;
   loaded = false;
   dirty = false;
   setBusy(true);
@@ -135,12 +244,11 @@ async function selectDay(day) {
   try {
     const message = normalizeMessage(await backend.loadMessage(day));
     if (ticket !== version) return;
-    form.elements.title.value = message.title;
-    form.elements.text.value = message.text;
-    media = message.media;
-    showMedia();
+    titleInput.value = message.title;
+    items = message.items;
+    showMessages();
     loaded = true;
-    report(message.title || message.text || media.length ? 'Mensaje guardado en Firebase.' : 'Este día aún usa el mensaje original.');
+    report(message.title || items.length ? 'Mensaje guardado en Firebase.' : 'Este día aún usa el mensaje original.');
   } catch {
     if (ticket !== version) return;
     report('No se pudo cargar el día. Elige otro día y vuelve a intentarlo.', true);
@@ -150,15 +258,23 @@ async function selectDay(day) {
 }
 
 dayPicker.addEventListener('change', () => {
-  if (dirty && !window.confirm('¿Cambiar de día sin guardar?')) {
+  if ((dirty || draftInput.value.trim()) && !window.confirm('¿Cambiar de día sin guardar?')) {
     dayPicker.value = String(currentDay);
     return;
   }
   void selectDay(Number(dayPicker.value));
 });
 
-form.addEventListener('input', ({ target }) => {
-  if (target.name === 'title' || target.name === 'text') dirty = true;
+titleInput.addEventListener('input', () => { dirty = true; });
+draftInput.addEventListener('input', () => { addMessage.hidden = !draftInput.value.trim(); });
+draftInput.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  appendDraft();
+});
+addMessage.addEventListener('click', () => {
+  appendDraft();
+  draftInput.focus();
 });
 
 form.addEventListener('submit', async (event) => {
@@ -166,7 +282,8 @@ form.addEventListener('submit', async (event) => {
   if (!loaded || busy || capture) return;
 
   const ticket = version;
-  const draft = { title: form.elements.title.value, text: form.elements.text.value, media };
+  appendDraft();
+  const draft = { title: titleInput.value, items };
   setBusy(true);
   report('Guardando en Firebase…');
 
@@ -203,7 +320,7 @@ async function addFiles(input, prepare) {
   }
   if (ticket !== version) return;
 
-  showMedia();
+  showMessages({ scrollToEnd: true });
   report(errors.length ? [...new Set(errors)].join(' ') : 'Archivos listos para guardar.', Boolean(errors.length));
   setBusy(false);
 }
@@ -251,30 +368,28 @@ for (const [button, input, prepare] of [
   });
 }
 
-const captureOptions = {
-  camera: ['Cámara', 'Abriendo la cámara…', 'Cerrar cámara'],
-  audio: ['Grabar audio', 'Activando el micrófono…', 'Descartar grabación'],
-};
-
 function openCapture(kind) {
   if (!loaded || busy || capture) return null;
 
   const request = { kind, controller: new AbortController() };
-  const [title, loadingMessage, closeLabel] = captureOptions[kind];
   capture = request;
-  captureDialog.dataset.mode = kind;
-  byId('capture-title').textContent = title;
-  captureStatus.textContent = loadingMessage;
-  closeButton.setAttribute('aria-label', closeLabel);
-  closeButton.title = closeLabel;
-  cameraModes.hidden = kind !== 'camera';
-  shutter.hidden = kind !== 'camera';
-  cameraTime.hidden = true;
-  stopRecording.hidden = kind !== 'audio';
-  stopRecording.disabled = true;
-  byId('record-video-device').hidden = true;
-  if (kind === 'camera') setCameraMode(request, 'photo');
-  captureDialog.showModal();
+  if (kind === 'camera') {
+    captureDialog.dataset.mode = kind;
+    byId('capture-title').textContent = 'Cámara';
+    captureStatus.textContent = 'Abriendo la cámara…';
+    cameraModes.hidden = false;
+    shutter.hidden = false;
+    setCameraMode(request, 'photo');
+    captureDialog.showModal();
+  } else {
+    composer.hidden = true;
+    recordingPanel.hidden = false;
+    finishAudio.disabled = true;
+    recordingTime.textContent = '0:00';
+    updateWave('');
+    report('Activando el micrófono…');
+    byId('cancel-audio').focus({ preventScroll: true });
+  }
   syncControls();
   return request;
 }
@@ -287,12 +402,16 @@ function closeCapture() {
   request.controller.abort();
   stopStream(request.stream);
   request.recording?.stop(true);
-  cameraPreview.srcObject = null;
-  cameraPanel.hidden = true;
-  recordingPanel.hidden = true;
+  if (request.kind === 'camera') {
+    cameraPreview.srcObject = null;
+    cameraPanel.hidden = true;
+    if (captureDialog.open) captureDialog.close();
+  } else {
+    recordingPanel.hidden = true;
+    composer.hidden = false;
+  }
   syncControls();
-  if (captureDialog.open) captureDialog.close();
-  if (request.kind === 'camera') openCamera.focus({ preventScroll: true });
+  (request.kind === 'camera' ? openCamera : startAudio).focus({ preventScroll: true });
 }
 
 function finishCapture(message, error = false) {
@@ -391,7 +510,7 @@ function addCapturedEntry(request, entry, message) {
   request.recording = null;
   if (entry) {
     addMedia(entry);
-    showMedia();
+    showMessages({ scrollToEnd: true });
   }
   finishCapture(entry ? message : 'Grabación descartada.');
 }
@@ -441,11 +560,8 @@ async function startRecording(kind, request) {
       captureStatus.textContent = request.videoLabel;
       syncCamera(request);
     } else {
-      stopRecording.disabled = false;
-      recordingTime.textContent = '0:00';
-      updateWave('');
-      recordingPanel.hidden = false;
-      captureStatus.textContent = 'Grabando audio…';
+      finishAudio.disabled = false;
+      report('Grabando audio…');
     }
 
     addCapturedEntry(request, await session.finished, 'Grabación lista para guardar.');
@@ -483,7 +599,14 @@ shutter.addEventListener('click', () => {
   }
 });
 
-byId('start-recording').addEventListener('click', () => void startRecording('audio'));
+startAudio.addEventListener('click', () => void startRecording('audio'));
+byId('cancel-audio').addEventListener('click', cancelCapture);
+finishAudio.addEventListener('click', () => {
+  if (capture?.kind !== 'audio' || !capture.recording) return;
+  finishAudio.disabled = true;
+  report('Preparando el audio…');
+  capture.recording.stop();
+});
 
 stopRecording.addEventListener('click', () => {
   if (!capture?.recording) return;
@@ -504,7 +627,7 @@ captureDialog.addEventListener('cancel', (event) => {
   cancelCapture();
 });
 captureDialog.addEventListener('close', () => {
-  if (!captureDialog.open) cancelCapture();
+  if (!captureDialog.open && capture?.kind === 'camera') cancelCapture();
 });
 window.addEventListener('pagehide', closeCapture);
 
@@ -518,4 +641,5 @@ async function connect() {
 }
 
 void connect();
+
 

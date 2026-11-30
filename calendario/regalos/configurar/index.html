@@ -13,6 +13,7 @@
 </head>
 <body class="gifts-page">
   <svg class="editor-icon-bank" width="0" height="0" aria-hidden="true">
+    <symbol id="icon-send" viewBox="0 0 24 24"><path d="m3 4 18 8-18 8 4-8-4-8Zm4 8h14"/></symbol>
     <symbol id="icon-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="icon-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 5"/></symbol>
     <symbol id="icon-video" viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></symbol>
@@ -24,31 +25,25 @@
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="icon-device" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></symbol>
   </svg>
-  <main class="wrap calendar editor">
-    <nav class="calendar-nav" aria-label="Calendario de Adviento">
+  <main class="editor chat-editor">
+    <nav class="calendar-nav chat-nav" aria-label="Calendario de Adviento">
       <a href="../">Volver a los regalos</a>
+      <button id="reset-progress" class="editor-action" type="button">Reiniciar progreso local</button>
+      <p id="reset-status" class="editor-status" role="status"></p>
     </nav>
-    <header class="calendar-heading">
-      <div>
-        <h1>Mensajes de Adviento</h1>
-        <p class="calendar-status">Prepara lo que aparecerá al abrir cada regalo.</p>
-      </div>
-    </header>
 
-    <section class="editor-panel" aria-label="Editar recompensa">
-      <div class="editor-toolbar">
-        <label for="editor-day">Día del regalo</label>
-        <select id="editor-day" disabled></select>
-      </div>
+    <form id="message-form" class="editor-chat" aria-label="Configurar regalo">
+      <header class="chat-header">
+        <input name="title" type="text" maxlength="120" aria-label="Título del regalo" placeholder="Título del regalo" disabled>
+        <select id="editor-day" aria-label="Día del regalo" disabled></select>
+        <button id="save-chat" type="submit" class="editor-action editor-icon-button" aria-label="Guardar regalo" title="Guardar regalo" disabled><svg aria-hidden="true"><use href="#icon-save"/></svg></button>
+      </header>
       <p id="editor-status" class="editor-status" role="status">Conectando con Firebase…</p>
-      <form id="message-form">
-        <fieldset id="editor-fields" disabled>
-          <label>Título <input name="title" type="text" maxlength="120" placeholder="Un saludo de Navidad"></label>
-          <label>Mensaje <textarea name="text" rows="5" maxlength="6000" placeholder="Escribe el mensaje del regalo"></textarea></label>
-
-          <section class="editor-attachments" aria-labelledby="attachments-heading">
-            <h2 id="attachments-heading">Imágenes, vídeos y audios</h2>
-            <div class="editor-actions" role="group" aria-label="Adjuntos y grabación">
+      <div id="chat-history" class="chat-history" tabindex="0" aria-label="Mensajes del regalo">
+        <ol id="editor-media" class="editor-media"></ol>
+      </div>
+      <fieldset id="editor-fields" disabled>
+        <div id="chat-composer" class="chat-composer">
               <div id="attachment-picker" class="attachment-picker">
                 <button id="toggle-attachments" class="editor-action editor-icon-button" type="button" aria-label="Añadir archivos" aria-expanded="false" aria-controls="attachment-options" title="Añadir archivos"><svg aria-hidden="true"><use href="#icon-add"/></svg></button>
                 <div id="attachment-options" class="attachment-options" role="group" aria-label="Tipo de archivo" inert>
@@ -57,29 +52,42 @@
                   <button id="choose-audio" class="editor-action" type="button"><svg aria-hidden="true"><use href="#icon-audio"/></svg>Seleccionar audio</button>
                 </div>
               </div>
+          <textarea name="text" rows="1" maxlength="6000" aria-label="Mensaje nuevo" placeholder="Mensaje"></textarea>
               <button id="open-camera" class="editor-action editor-primary editor-icon-button" type="button" aria-label="Abrir cámara para foto o vídeo" title="Abrir cámara para foto o vídeo"><svg aria-hidden="true"><use href="#icon-camera"/></svg></button>
               <button id="start-recording" class="editor-action editor-primary editor-icon-button" type="button" aria-label="Grabar audio" title="Grabar audio"><svg aria-hidden="true"><use href="#icon-mic"/></svg></button>
               <button id="record-audio-device" class="editor-action editor-icon-button" type="button" aria-label="Abrir captura de audio del dispositivo" title="Abrir captura de audio del dispositivo" hidden><svg aria-hidden="true"><use href="#icon-device"/></svg></button>
-            </div>
+          <button id="add-message" type="button" class="editor-action editor-primary editor-icon-button" aria-label="Añadir mensaje" title="Añadir mensaje" hidden><svg aria-hidden="true"><use href="#icon-send"/></svg></button>
+        </div>
             <input id="image-input" type="file" accept="image/*,.avif,.bmp,.gif,.heic,.heif,.jpeg,.jpg,.png,.tif,.tiff,.webp" multiple hidden>
             <input id="video-input" type="file" accept="video/*,.mp4,.webm,.ogv,.mov,.m4v,.3gp,.3g2" multiple hidden>
             <input id="audio-input" type="file" accept="audio/*,.m4a,.ogg,.opus,.webm,.flac" multiple hidden>
             <input id="native-audio-input" type="file" accept="audio/*" capture hidden>
             <input id="native-video-input" type="file" accept="video/*" capture="environment" hidden>
-            <p class="editor-hint">Hasta 5 MB por audio, 8 MB por vídeo y 8 MB de archivos por regalo.</p>
-            <ul id="editor-media" class="editor-media"></ul>
-          </section>
-
-          <button type="submit" class="editor-action editor-primary editor-icon-button" aria-label="Guardar mensaje" title="Guardar mensaje"><svg aria-hidden="true"><use href="#icon-save"/></svg></button>
-        </fieldset>
-
-      </form>
-    </section>
-    <section class="editor-panel editor-local-progress" aria-label="Progreso local">
-      <button id="reset-progress" class="editor-action" type="button">Reiniciar progreso local</button>
-      <p id="reset-status" class="editor-status" role="status"></p>
-    </section>
+      </fieldset>
+      <div id="recording-panel" class="chat-recording" aria-label="Grabación de voz" hidden>
+        <button id="cancel-audio" class="editor-action editor-icon-button" type="button" aria-label="Descartar audio" title="Descartar audio"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+        <div class="audio-pill recording-pill">
+          <span class="recording-dot" aria-hidden="true"></span>
+          <div id="recording-wave" class="wave-bars" aria-hidden="true"></div>
+          <span id="recording-time" class="audio-time">0:00</span>
+        </div>
+        <button id="finish-audio" class="editor-action editor-icon-button" type="button" aria-label="Terminar y añadir audio" title="Terminar y añadir audio" disabled><svg aria-hidden="true"><use href="#icon-stop"/></svg></button>
+      </div>
+    </form>
   </main>
+
+  <dialog id="edit-chat-item" class="chat-edit-dialog" aria-labelledby="edit-chat-heading">
+    <form method="dialog">
+      <h2 id="edit-chat-heading">Editar mensaje</h2>
+      <label id="edit-text-field">Mensaje<textarea id="edit-text" rows="5" maxlength="6000"></textarea></label>
+      <label id="edit-name-field">Nombre del archivo<input id="edit-name" type="text" maxlength="120"></label>
+      <label id="edit-puzzle-field"><input id="edit-puzzle" type="checkbox"> Convertir en rompecabezas (3 × 3)</label>
+      <div class="chat-edit-actions">
+        <button class="editor-action" type="submit" value="cancel" formnovalidate>Cancelar</button>
+        <button class="editor-action editor-primary" type="submit" value="save">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="capture-dialog" class="capture-dialog" aria-labelledby="capture-title" aria-describedby="capture-status">
     <header class="capture-header">
@@ -95,13 +103,6 @@
       <section id="camera-panel" class="capture-panel" aria-label="Vista previa de la cámara" hidden>
         <video id="camera-preview" autoplay muted playsinline></video>
       </section>
-      <section id="recording-panel" class="capture-panel" aria-label="Grabación en curso" hidden>
-        <div class="audio-pill recording-pill">
-          <span class="recording-dot" aria-hidden="true"></span>
-          <div id="recording-wave" class="wave-bars" aria-hidden="true"></div>
-          <span id="recording-time" class="audio-time" aria-hidden="true">0:00</span>
-        </div>
-      </section>
     </div>
     <footer class="capture-actions">
       <button id="camera-shutter" class="camera-shutter" type="button" aria-label="Tomar foto" hidden disabled></button>
@@ -112,4 +113,5 @@
   </dialog>
 </body>
 </html>
+
 

@@ -25,13 +25,14 @@ export async function loadMessage(day) {
 }
 
 export async function saveMessage(day, draft) {
-  const { title, text, media } = normalizeMessage(draft);
-  const bytes = media.reduce((total, item) => total + dataSize(item.data), 0);
+  const { title, items } = normalizeMessage(draft);
+  const bytes = items.reduce((total, item) => total + (item.kind === 'text' ? 0 : dataSize(item.data)), 0);
   if (bytes > dailyLimit) throw new RangeError('Los archivos de un regalo pueden pesar hasta 8 MB en total.');
 
-  const message = title || text || media.length
-    ? { ...(title && { title }), ...(text && { text }), ...(media.length && { media }) }
+  const message = title || items.length
+    ? { ...(title && { title }), ...(items.length && { items }) }
     : null;
   await set(messageRef(day), message);
   return message !== null;
 }
+
