@@ -1,7 +1,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { getDatabase, get, ref, set } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js';
+import { dailyLimit, dataSize, normalizeMessage } from './mensajes.js';
 
-export const app = initializeApp({
+const app = initializeApp({
   apiKey: 'AIzaSyDOHimOH-Tew8I62OrIfh-aHlE1juOZ2NA',
   authDomain: 'database-3c232.firebaseapp.com',
   databaseURL: 'https://database-3c232-default-rtdb.firebaseio.com',
@@ -10,18 +11,27 @@ export const app = initializeApp({
 }, 'calendario-adviento');
 
 const db = getDatabase(app);
-const calendarPath = 'calendarioAdviento';
+
+function messageRef(day) {
+  if (!Number.isInteger(day) || day < 1 || day > 25) {
+    throw new RangeError('El día debe estar entre el 1 y el 25 de diciembre.');
+  }
+  return ref(db, `calendarioAdviento/mensajes/${day}`);
+}
 
 export async function loadMessage(day) {
-  const snapshot = await get(ref(db, `${calendarPath}/mensajes/${day}`));
+  const snapshot = await get(messageRef(day));
   return snapshot.val();
 }
 
-export function saveMessage(day, message) {
-  return set(ref(db, `${calendarPath}/mensajes/${day}`), message);
-}
+export async function saveMessage(day, draft) {
+  const { title, text, media } = normalizeMessage(draft);
+  const bytes = media.reduce((total, item) => total + dataSize(item.data), 0);
+  if (bytes > dailyLimit) throw new RangeError('Los archivos de un regalo pueden pesar hasta 8 MB en total.');
 
-export async function canEdit(uid) {
-  const snapshot = await get(ref(db, `${calendarPath}/editores/${uid}`));
-  return snapshot.val() === true;
+  const message = title || text || media.length
+    ? { ...(title && { title }), ...(text && { text }), ...(media.length && { media }) }
+    : null;
+  await set(messageRef(day), message);
+  return message !== null;
 }

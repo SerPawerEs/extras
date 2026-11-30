@@ -48,7 +48,6 @@ document.querySelector('#app').innerHTML = `
   <main class="wrap calendar">
     <nav class="calendar-nav" aria-label="Calendario de Adviento">
       <a href="${homeUrl.href}">Volver al inicio</a>
-      <a href="${new URL('configurar/', giftsUrl).href}">Configurar mensajes</a>
     </nav>
     <aside class="simulation" hidden>
       <p></p>

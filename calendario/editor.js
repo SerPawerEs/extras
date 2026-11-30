@@ -3,12 +3,6 @@ import { audioFromFile, encodePhoto, mediaStream, photoFromFile, recordAudio, st
 import { clearMedia, dailyLimit, dataSize, mediaElement, normalizeMessage } from './mensajes.js';
 
 const byId = (id) => document.getElementById(id);
-const access = byId('editor-access');
-const login = byId('editor-login');
-const loginButton = login.querySelector('button');
-const accessStatus = byId('access-status');
-const content = byId('editor-content');
-const signout = byId('editor-signout');
 const form = byId('message-form');
 const fields = byId('editor-fields');
 const dayPicker = byId('editor-day');
@@ -39,7 +33,6 @@ function syncControls() {
   const capturing = Boolean(camera || recording);
   fields.disabled = !loaded || busy || capturing;
   dayPicker.disabled = busy || capturing;
-  signout.disabled = busy || capturing;
 }
 
 function setBusy(value) {
@@ -130,19 +123,15 @@ form.addEventListener('submit', async (event) => {
   if (!loaded || busy || camera || recording) return;
 
   const ticket = version;
-  const title = form.elements.title.value.trim();
-  const text = form.elements.text.value.trim();
-  const message = title || text || media.length
-    ? { ...(title && { title }), ...(text && { text }), ...(media.length && { media }) }
-    : null;
+  const draft = { title: form.elements.title.value, text: form.elements.text.value, media };
   setBusy(true);
   report('Guardando en Firebase…');
 
   try {
-    await backend.saveMessage(currentDay, message);
+    const savedCustomMessage = await backend.saveMessage(currentDay, draft);
     if (ticket !== version) return;
     dirty = false;
-    report(message ? `Se guardó el mensaje del día ${currentDay}.` : `El día ${currentDay} vuelve a usar el mensaje original.`);
+    report(savedCustomMessage ? `Se guardó el mensaje del día ${currentDay}.` : `El día ${currentDay} vuelve a usar el mensaje original.`);
   } catch {
     if (ticket === version) report('Firebase no confirmó el guardado. Revisa tu conexión y los permisos de edición.', true);
   } finally {
@@ -303,74 +292,10 @@ window.addEventListener('pagehide', () => {
 
 async function connect() {
   try {
-    const [client, authClient] = await Promise.all([
-      import('./firebase.js'),
-      import('https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js'),
-    ]);
-    backend = client;
-    const auth = authClient.getAuth(client.app);
-    loginButton.disabled = false;
-
-    login.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      loginButton.disabled = true;
-      accessStatus.textContent = 'Iniciando sesión…';
-      try {
-        await authClient.signInWithEmailAndPassword(auth, login.elements.email.value.trim(), login.elements.password.value);
-        login.elements.password.value = '';
-      } catch {
-        accessStatus.textContent = 'No se pudo iniciar sesión. Comprueba la cuenta y que Firebase Authentication esté habilitado.';
-      } finally {
-        loginButton.disabled = false;
-      }
-    });
-
-    signout.addEventListener('click', async () => {
-      if (dirty && !window.confirm('¿Cerrar la sesión sin guardar?')) return;
-      try {
-        await authClient.signOut(auth);
-      } catch {
-        if (content.hidden) accessStatus.textContent = 'No se pudo cerrar la sesión. Vuelve a intentarlo.';
-        else report('No se pudo cerrar la sesión. Vuelve a intentarlo.', true);
-      }
-    });
-
-    authClient.onAuthStateChanged(auth, async (user) => {
-      const ticket = ++version;
-      closeCamera();
-      recording?.stop(true);
-      recording = null;
-      recordingPanel.hidden = true;
-      clearMedia(mediaList);
-      dirty = false;
-      loaded = false;
-      setBusy(false);
-      content.hidden = true;
-      access.hidden = false;
-      login.hidden = Boolean(user);
-      signout.hidden = !user;
-      if (!user) {
-        accessStatus.textContent = 'Inicia sesión con una cuenta autorizada para editar.';
-        return;
-      }
-
-      accessStatus.textContent = 'Comprobando permisos de edición…';
-      try {
-        const allowed = await client.canEdit(user.uid);
-        if (ticket !== version) return;
-        if (!allowed) {
-          accessStatus.textContent = `La cuenta ${user.uid} todavía no está autorizada para editar mensajes.`;
-          return;
-        }
-        access.hidden = true;
-        content.hidden = false;
-        void selectDay(currentDay);
-      } catch {
-        if (ticket === version) accessStatus.textContent = 'No se pudieron consultar los permisos de Firebase. Revisa las reglas de editores.';
-      }
-    });
+    backend = await import('./firebase.js');
+    await selectDay(currentDay);
   } catch {
-    accessStatus.textContent = 'No se pudo conectar con Firebase. Comprueba tu conexión y recarga esta página.';
+    report('No se pudo conectar con Firebase. Revisa tu conexión y recarga el editor.', true);
   }
 }
 
