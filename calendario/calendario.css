@@ -98,7 +98,8 @@ button {
 }
 
 .hero-action:focus-visible,
-.calendar-nav a:focus-visible {
+.calendar-nav a:focus-visible,
+.calendar-footer a:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 4px;
 }
@@ -133,6 +134,21 @@ button {
   color: var(--gold);
   font-weight: 650;
   text-underline-offset: 0.23em;
+}
+
+.calendar-footer {
+  margin-top: 1.2rem;
+  text-align: center;
+}
+
+.calendar-footer a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding-inline: 0.75rem;
+  color: #eddbb9;
+  font-size: 0.875rem;
+  text-underline-offset: 0.22em;
 }
 
 .simulation:not([hidden]) {

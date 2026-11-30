@@ -1,4 +1,4 @@
-import { clearMedia, mediaElement, normalizeMessage } from './mensajes.js';
+import { clearMedia, mediaElement, mediaNames, normalizeMessage } from './mensajes.js';
 
 const gifts = [
   ['Luces encendidas', 'Enciende las luces del árbol o de una ventana y tómate un minuto para disfrutarlas.'],
@@ -46,9 +46,6 @@ const giftStatusLabels = {
 
 document.querySelector('#app').innerHTML = `
   <main class="wrap calendar">
-    <nav class="calendar-nav" aria-label="Calendario de Adviento">
-      <a href="${homeUrl.href}">Volver al inicio</a>
-    </nav>
     <aside class="simulation" hidden>
       <p></p>
       <a href="${giftsUrl.href}">Volver a la fecha real</a>
@@ -66,6 +63,9 @@ document.querySelector('#app').innerHTML = `
       </div>
       <ol class="gifts" role="list"></ol>
     </section>
+    <footer class="calendar-footer">
+      <a href="${homeUrl.href}">Inicio</a>
+    </footer>
   </main>
   <dialog class="gift-dialog" aria-labelledby="gift-title" aria-describedby="gift-message">
     <div class="gift-dialog-content">
@@ -74,7 +74,7 @@ document.querySelector('#app').innerHTML = `
       <h2 id="gift-title" tabindex="-1" autofocus></h2>
       <p id="gift-message"></p>
       <p class="gift-load-status" role="status" hidden></p>
-      <div class="gift-media" aria-label="Imágenes y audios del regalo"></div>
+      <div class="gift-media" aria-label="Imágenes, vídeos y audios del regalo"></div>
       <form method="dialog"><button></button></form>
     </div>
     <div class="gift-wrap" aria-hidden="true">
@@ -234,10 +234,10 @@ function showGiftDialog(day, title, message, button, media = [], loadFailed = fa
   giftLoadStatus.hidden = !loadFailed;
   giftLoadStatus.textContent = loadFailed ? 'No se pudo consultar el mensaje de Firebase. Puedes abrir el regalo de nuevo para reintentar.' : '';
   clearMedia(giftMedia);
-  const mediaCounts = { photo: 0, audio: 0 };
+  const mediaCounts = { photo: 0, audio: 0, video: 0 };
   for (const entry of media) {
     const count = ++mediaCounts[entry.kind];
-    giftMedia.append(mediaElement(entry, entry.kind === 'photo' ? `Imagen del regalo ${count}` : `Audio del regalo ${count}`));
+    giftMedia.append(mediaElement(entry, `${mediaNames[entry.kind]} del regalo ${count}`));
   }
   dialogButton.textContent = button ? 'Cerrar regalo' : 'Entendido';
   dialog.showModal();
