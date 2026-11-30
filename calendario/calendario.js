@@ -31,29 +31,32 @@ const dayQuery = window.location.search.slice(1);
 const simulatedDay = isSimulation && /^(?:0?[1-9]|1\d|2[0-5])$/.test(dayQuery)
   ? Number(dayQuery)
   : null;
+const storagePrefix = simulatedDay === null ? 'calendario-adviento:' : 'calendario-adviento:prueba:';
+const giftStatusLabels = {
+  future: 'Bloqueado por fecha',
+  waiting: 'Requiere abrir el regalo anterior',
+  ready: 'Disponible',
+  opened: 'Ya abierto',
+};
 
 document.querySelector('#app').innerHTML = `
-  <header class="hero">
-    <div class="wrap hero-copy">
-      <p class="hero-dates"><span aria-hidden="true">✦</span> 1 — 25 de diciembre</p>
-      <h1>Calendario<br>de <em>Adviento</em></h1>
-      <p class="hero-description">Abre un regalo cada día hasta Navidad.</p>
-    </div>
-  </header>
   <main class="wrap calendar">
+    <nav class="calendar-nav" aria-label="Calendario de Adviento">
+      <a href="../">Volver al inicio</a>
+    </nav>
     <aside class="simulation" hidden>
       <p></p>
-      <a href="../">Volver a la fecha real</a>
+      <a href="../regalos/">Volver a la fecha real</a>
     </aside>
     <section aria-labelledby="calendar-title">
       <div class="calendar-heading">
         <div>
-          <h2 id="calendar-title">Los regalos de diciembre</h2>
+          <h1 id="calendar-title">Los regalos de diciembre</h1>
           <p class="calendar-status" aria-live="polite"></p>
         </div>
-        <div class="availability">
-          <span class="availability-count" aria-hidden="true"></span>
-          <progress max="${gifts.length}" value="0" aria-label="Regalos disponibles"></progress>
+        <div class="opening-progress">
+          <span class="opening-count" aria-hidden="true"></span>
+          <progress max="${gifts.length}" value="0" aria-label="Regalos abiertos"></progress>
         </div>
       </div>
       <ol class="gifts" role="list"></ol>
@@ -65,19 +68,20 @@ document.querySelector('#app').innerHTML = `
       <p class="gift-date"></p>
       <h2 id="gift-title"></h2>
       <p id="gift-message"></p>
-      <form method="dialog"><button autofocus>Cerrar regalo</button></form>
+      <form method="dialog"><button autofocus></button></form>
     </div>
   </dialog>
 `;
 
 const giftList = document.querySelector('.gifts');
 const calendarStatus = document.querySelector('.calendar-status');
-const availabilityCount = document.querySelector('.availability-count');
+const openingCount = document.querySelector('.opening-count');
 const progress = document.querySelector('progress');
 const dialog = document.querySelector('.gift-dialog');
 const giftDate = dialog.querySelector('.gift-date');
 const giftTitle = dialog.querySelector('#gift-title');
 const giftMessage = dialog.querySelector('#gift-message');
+const dialogButton = dialog.querySelector('button');
 
 if (isSimulation) {
   const notice = document.querySelector('.simulation');
@@ -89,7 +93,7 @@ if (isSimulation) {
 
 giftList.innerHTML = gifts.map((_, index) => `
   <li>
-    <button class="gift" type="button" data-day="${index + 1}">
+    <button class="gift" type="button" data-day="${index + 1}" aria-haspopup="dialog">
       <span class="gift-ribbon" aria-hidden="true"><span></span></span>
       <span class="gift-number" aria-hidden="true">${index + 1}</span>
       <span class="gift-marker" aria-hidden="true"><span></span></span>
@@ -105,7 +109,7 @@ let displayedDay;
 let refreshTimer;
 
 function storageKey(year, day) {
-  return `calendario-adviento:${year}:${day}`;
+  return `${storagePrefix}${year}:${day}`;
 }
 
 function loadOpened(year) {
@@ -117,17 +121,27 @@ function loadOpened(year) {
   }
 }
 
-function updateGiftButton(button, today) {
-  const day = Number(button.dataset.day);
-  const locked = day > availableDays;
-  const wasOpened = opened.has(day) && !locked;
-  const status = locked ? 'Bloqueado' : wasOpened ? 'Ya abierto' : 'Disponible';
-  const isToday = day === today;
+function giftState(day) {
+  if (day > availableDays) return 'future';
+  if (opened.has(day)) return 'opened';
+  if (day === 1 || opened.has(day - 1)) return 'ready';
+  return 'waiting';
+}
 
-  button.setAttribute('aria-label', `${day} de diciembre. ${status}${isToday ? '. Hoy' : ''}`);
-  button.setAttribute('aria-disabled', String(locked));
-  button.classList.toggle('is-opened', wasOpened);
-  button.classList.toggle('is-today', isToday);
+function renderGiftStates() {
+  for (const button of giftButtons) {
+    const day = Number(button.dataset.day);
+    const state = giftState(day);
+    const isToday = day === displayedDay;
+
+    button.dataset.state = state;
+    button.setAttribute('aria-label', `${day} de diciembre. ${giftStatusLabels[state]}${isToday ? '. Hoy' : ''}`);
+    button.classList.toggle('is-today', isToday);
+  }
+
+  const openedCount = [...opened].filter((day) => day <= availableDays).length;
+  openingCount.textContent = `${openedCount} de ${gifts.length} abiertos`;
+  progress.value = openedCount;
 }
 
 function refreshCalendar() {
@@ -135,7 +149,7 @@ function refreshCalendar() {
   const year = now.getFullYear();
   const day = simulatedDay ?? (now.getMonth() === 11 ? now.getDate() : 0);
 
-  if (simulatedDay === null && displayedYear !== year) {
+  if (displayedYear !== year) {
     opened = loadOpened(year);
   }
 
@@ -146,15 +160,15 @@ function refreshCalendar() {
 
     if (availableDays === 0) {
       calendarStatus.textContent = 'El primer regalo se desbloquea el 1 de diciembre.';
+    } else if (availableDays === 1) {
+      calendarStatus.textContent = 'El primer regalo ya está disponible.';
     } else if (availableDays === gifts.length) {
-      calendarStatus.textContent = '¡Ya puedes abrir todos los regalos!';
+      calendarStatus.textContent = 'Los 25 días están desbloqueados. Abre los regalos en orden.';
     } else {
-      calendarStatus.textContent = `Ya puedes abrir los regalos hasta el ${availableDays} de diciembre.`;
+      calendarStatus.textContent = `Los días 1 al ${availableDays} están desbloqueados. Abre los regalos en orden.`;
     }
 
-    availabilityCount.textContent = `${availableDays} de ${gifts.length} disponibles`;
-    progress.value = availableDays;
-    giftButtons.forEach((button) => updateGiftButton(button, displayedDay));
+    renderGiftStates();
   }
 
   if (simulatedDay === null) {
@@ -164,39 +178,52 @@ function refreshCalendar() {
   }
 }
 
+function showGiftDialog(day, title, message, buttonLabel) {
+  giftDate.textContent = `${day} de diciembre`;
+  giftTitle.textContent = title;
+  giftMessage.textContent = message;
+  dialogButton.textContent = buttonLabel;
+  dialog.showModal();
+}
+
 giftList.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
 
   refreshCalendar();
   const day = Number(button.dataset.day);
-  if (day > availableDays) return;
+  const state = giftState(day);
+
+  if (state === 'future') {
+    showGiftDialog(day, 'Todavía no es el día', `Este regalo se desbloquea el ${day} de diciembre.`, 'Entendido');
+    return;
+  }
+  if (state === 'waiting') {
+    showGiftDialog(day, 'Abre el regalo anterior', `Abre el regalo del día ${day - 1} para poder abrir este.`, 'Entendido');
+    return;
+  }
 
   const [title, message] = gifts[day - 1];
-  giftDate.textContent = `${day} de diciembre`;
-  giftTitle.textContent = title;
-  giftMessage.textContent = message;
-  dialog.showModal();
-
+  showGiftDialog(day, title, message, 'Cerrar regalo');
+  if (state === 'opened') return;
   opened.add(day);
-  updateGiftButton(button, displayedDay);
+  renderGiftStates();
 
-  if (simulatedDay === null) {
-    try {
-      localStorage.setItem(storageKey(displayedYear, day), '1');
-    } catch {
-      // The gift still opens when storage is unavailable.
-    }
+  try {
+    localStorage.setItem(storageKey(displayedYear, day), '1');
+  } catch {
+    // The gift still opens when storage is unavailable.
   }
+});
+
+window.addEventListener('storage', (event) => {
+  if (event.key !== null && !event.key.startsWith(`${storagePrefix}${displayedYear}:`)) return;
+  opened = loadOpened(displayedYear);
+  renderGiftStates();
 });
 
 if (simulatedDay === null) {
   window.addEventListener('focus', refreshCalendar);
-  window.addEventListener('storage', (event) => {
-    if (event.key !== null && !event.key.startsWith(`calendario-adviento:${displayedYear}:`)) return;
-    opened = loadOpened(displayedYear);
-    giftButtons.forEach((button) => updateGiftButton(button, displayedDay));
-  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshCalendar();
   });

@@ -2,7 +2,6 @@
   color-scheme: light;
   --fir: #17382b;
   --ink: #26382e;
-  --muted: #526154;
   --cream: #fff8eb;
   --gold: #ecd196;
   --serif: Georgia, 'Times New Roman', serif;
@@ -17,7 +16,6 @@
 
 body {
   margin: 0;
-  background: radial-gradient(#705c3912 0.65px, transparent 0.65px) 0 0 / 7px 7px;
 }
 
 button {
@@ -30,10 +28,14 @@ button {
 }
 
 .hero {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  align-items: center;
   color: var(--cream);
   background:
-    linear-gradient(90deg, #11251d 8%, #11251df5 34%, #11251d66 67%, #11251d18),
-    url('navidad.jpg') right 68% / min(75%, 66rem) auto no-repeat,
+    linear-gradient(90deg, #11251de8 0%, #11251d91 40%, #11251d0a 76%),
+    url('navidad.jpg') center / cover no-repeat,
     #11251d;
   border-bottom: 4px solid #c6a36c;
 }
@@ -59,13 +61,13 @@ button {
   line-height: 1;
 }
 
-h1 {
+.hero h1 {
   margin: 0;
   font: normal clamp(3.2rem, 7.5vw, 6rem) / 0.98 var(--serif);
   letter-spacing: -0.055em;
 }
 
-h1 em {
+.hero h1 em {
   color: var(--gold);
 }
 
@@ -77,8 +79,60 @@ h1 em {
   line-height: 1.5;
 }
 
+.hero-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  margin-top: 1.65rem;
+  padding: 0.75rem 1.3rem;
+  border: 1px solid #f6dfa8;
+  border-radius: 0.5rem;
+  color: #203528;
+  background: #f0d599;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.hero-action:hover {
+  background: #ffe7ad;
+}
+
+.hero-action:focus-visible,
+.calendar-nav a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+
+.gifts-page {
+  min-height: 100vh;
+  min-height: 100svh;
+  color: var(--cream);
+  background:
+    radial-gradient(circle, #f8d59961 1px, transparent 1.7px) 0 0 / 41px 41px,
+    radial-gradient(circle, #f9e6cb37 1px, transparent 1.7px) 18px 18px / 41px 41px,
+    radial-gradient(ellipse at 102% 4%, #7e314b, transparent 52%),
+    radial-gradient(ellipse at -5% 13%, #3f6546, transparent 46%),
+    radial-gradient(ellipse at -14% 92%, #713144, transparent 55%),
+    linear-gradient(155deg, #132d26, #214438 56%, #252838);
+}
+
 .calendar {
-  padding-block: 2rem 3.5rem;
+  padding-block: 1.5rem 3.5rem;
+}
+
+.calendar-nav {
+  margin-bottom: 1.4rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid #ffdfaa58;
+}
+
+.calendar-nav a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  color: var(--gold);
+  font-weight: 650;
+  text-underline-offset: 0.23em;
 }
 
 .simulation:not([hidden]) {
@@ -91,6 +145,7 @@ h1 em {
   padding: 0.75rem 1rem;
   border: 1px solid #dbc59b;
   border-radius: 0.65rem;
+  color: var(--ink);
   background: #fff0cb;
   font-size: 0.9rem;
 }
@@ -110,25 +165,29 @@ h1 em {
   align-items: end;
   justify-content: space-between;
   gap: 0.95rem 1.5rem;
-  margin-bottom: 1.35rem;
+  margin-bottom: 1.45rem;
+  padding: clamp(1rem, 3vw, 1.65rem);
+  border: 1px solid #ffdb914a;
+  border-radius: 0.7rem;
+  background: #10251de6;
 }
 
-.calendar-heading h2 {
+.calendar-heading h1 {
   margin: 0;
-  color: var(--fir);
-  font: normal clamp(1.85rem, 4vw, 2.65rem) / 1.06 var(--serif);
+  color: var(--cream);
+  font: normal clamp(2rem, 5vw, 3.35rem) / 1.04 var(--serif);
   letter-spacing: -0.045em;
 }
 
 .calendar-status {
   margin: 0.4rem 0 0;
-  color: var(--muted);
+  color: #efe5d1;
   line-height: 1.45;
 }
 
-.availability {
+.opening-progress {
   flex: 0 1 12rem;
-  color: var(--fir);
+  color: var(--gold);
   font-size: 0.875rem;
   font-weight: 650;
 }
@@ -142,21 +201,21 @@ progress {
   appearance: none;
   border: 0;
   border-radius: 1rem;
-  background: #e5dbcb;
+  background: #637466;
 }
 
 progress::-webkit-progress-bar {
-  background: #e5dbcb;
+  background: #637466;
 }
 
 progress::-webkit-progress-value {
   border-radius: 1rem;
-  background: #447252;
+  background: var(--gold);
 }
 
 progress::-moz-progress-bar {
   border-radius: 1rem;
-  background: #447252;
+  background: var(--gold);
 }
 
 .gifts {
@@ -200,11 +259,11 @@ progress::-moz-progress-bar {
   height: 100%;
   padding: 0;
   overflow: hidden;
-  border: 1px solid #38221c32;
+  border: 1px solid #fce6b94d;
   border-radius: 0.7rem;
   color: var(--text);
   background: linear-gradient(145deg, #ffffff16, transparent 38%, #1b0b1238), var(--pattern), var(--paper);
-  box-shadow: 0 2px 3px #36241921, inset 0 0 0 1px #ffffff20;
+  box-shadow: 0 3px 8px #101c1680, inset 0 0 0 1px #ffffff20;
   cursor: pointer;
   transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
 }
@@ -260,12 +319,13 @@ progress::-moz-progress-bar {
     radial-gradient(circle, #ffe4a038 1.2px, transparent 1.6px) 8px 8px / 17px 17px;
 }
 
-.gift[aria-disabled='true'] {
-  cursor: default;
+.gift[data-state='ready'] {
+  border-color: #fce1a3;
+  box-shadow: 0 0 0 1px #fce1a3, 0 3px 10px #101c1680;
 }
 
 @media (hover: hover) {
-  .gift:not([aria-disabled='true']):hover {
+  .gift:is([data-state='ready'], [data-state='opened']):hover {
     transform: translateY(-3px);
     box-shadow: 0 7px 14px #38221c35, inset 0 0 0 1px #ffffff25;
     filter: brightness(1.07);
@@ -273,12 +333,12 @@ progress::-moz-progress-bar {
 }
 
 .gift.is-today {
-  outline: 2px solid #9b6b2a;
+  outline: 2px solid #dbad61;
   outline-offset: 2px;
 }
 
 .gift:focus-visible {
-  outline: 3px solid #13271e;
+  outline: 3px solid var(--cream);
   outline-offset: 3px;
 }
 
@@ -374,13 +434,13 @@ progress::-moz-progress-bar {
   font: 1rem / 1 system-ui, sans-serif;
 }
 
-.gift:not([aria-disabled='true']) .gift-marker {
+.gift[data-state='ready'] .gift-marker {
   border-color: #faffeb60;
   color: #243527;
   background: #fff0c5;
 }
 
-.gift[aria-disabled='true'] .gift-marker span {
+.gift:is([data-state='future'], [data-state='waiting']) .gift-marker span {
   position: relative;
   width: 0.58rem;
   height: 0.45rem;
@@ -389,7 +449,7 @@ progress::-moz-progress-bar {
   border-radius: 0.12rem;
 }
 
-.gift[aria-disabled='true'] .gift-marker span::before {
+.gift:is([data-state='future'], [data-state='waiting']) .gift-marker span::before {
   position: absolute;
   inset: -0.32rem 0.06rem auto;
   height: 0.32rem;
@@ -399,11 +459,17 @@ progress::-moz-progress-bar {
   content: '';
 }
 
-.gift:not([aria-disabled='true']) .gift-marker span::before {
+.gift[data-state='ready'] .gift-marker span::before {
   content: '✦';
 }
 
-.gift.is-opened .gift-marker span::before {
+.gift[data-state='opened'] .gift-marker {
+  border-color: #eaf4cb;
+  color: #1f4936;
+  background: #ddedc6;
+}
+
+.gift[data-state='opened'] .gift-marker span::before {
   content: '✓';
 }
 
@@ -484,8 +550,8 @@ progress::-moz-progress-bar {
 
   .hero {
     background:
-      linear-gradient(90deg, #11251d 0%, #11251de6 33%, #11251d40 97%),
-      url('navidad.jpg') 74% 55% / cover no-repeat,
+      linear-gradient(90deg, #11251dcf 0%, #11251d8f 64%, #11251d30),
+      url('navidad.jpg') 72% center / cover no-repeat,
       #11251d;
   }
 
@@ -497,7 +563,7 @@ progress::-moz-progress-bar {
     padding-block: 1.5rem 2.5rem;
   }
 
-  .availability {
+  .opening-progress {
     flex-basis: 100%;
     max-width: 18rem;
   }
@@ -529,7 +595,7 @@ progress::-moz-progress-bar {
 }
 
 @media (max-width: 23rem) {
-  h1 {
+  .hero h1 {
     font-size: clamp(2.45rem, 13.5vw, 3.2rem);
   }
 
