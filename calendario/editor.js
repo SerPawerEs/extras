@@ -14,10 +14,9 @@ const draftInput = form.elements.text;
 const titleInput = form.elements.title;
 const addMessage = byId('add-message');
 const saveChat = byId('save-chat');
-const editDialog = byId('edit-chat-item');
-const editText = byId('edit-text');
-const editName = byId('edit-name');
-const editPuzzle = byId('edit-puzzle');
+const deleteDialog = byId('delete-chat-item');
+const editingNotice = byId('editing-notice');
+const cancelEdit = byId('cancel-edit');
 const startAudio = byId('start-recording');
 const finishAudio = byId('finish-audio');
 const attachmentPicker = byId('attachment-picker');
@@ -47,6 +46,7 @@ let currentDay = 1;
 let version = 0;
 let items = [];
 let editingItem;
+let pendingDeletion;
 let capture;
 let busy = false;
 let loaded = false;
@@ -59,7 +59,7 @@ function syncControls() {
   saveChat.disabled = fields.disabled;
   chatList.inert = fields.disabled;
   if (fields.disabled) setAttachmentOptions(false);
-  addMessage.hidden = !draftInput.value.trim();
+  syncComposer();
 }
 
 function setBusy(value) {
@@ -108,13 +108,35 @@ function showMessages({ scrollToEnd = false, focusIndex } = {}) {
       content.append(caption, mediaElement(entry, label));
     }
 
-    const menu = document.createElement('details');
-    menu.className = 'chat-message-menu';
-    const toggle = document.createElement('summary');
+    if (entry.kind === 'photo') {
+      const option = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = entry.puzzle === true;
+      checkbox.addEventListener('change', () => {
+        entry.puzzle = checkbox.checked;
+        dirty = true;
+      });
+      option.className = 'chat-puzzle-option';
+      option.append(checkbox, 'Convertir en rompecabezas');
+      content.append(option);
+    }
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'chat-message-toggle';
     toggle.textContent = '⋯';
     toggle.setAttribute('aria-label', `Gestionar mensaje ${index + 1}`);
     const actions = document.createElement('div');
     actions.className = 'chat-message-actions';
+    actions.popover = 'auto';
+    actions.id = `chat-actions-${index}`;
+    toggle.setAttribute('popovertarget', actions.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    actions.addEventListener('toggle', ({ newState }) => {
+      toggle.setAttribute('aria-expanded', String(newState === 'open'));
+      if (newState === 'open') positionMessageActions(actions, toggle);
+    });
     const move = (offset) => {
       const target = index + offset;
       [items[index], items[target]] = [items[target], items[index]];
@@ -122,12 +144,8 @@ function showMessages({ scrollToEnd = false, focusIndex } = {}) {
       showMessages({ focusIndex: target });
     };
     for (const [label, action, disabled] of [
-      ['Editar', () => editItem(entry, index)],
-      ['Eliminar', () => {
-        items.splice(index, 1);
-        dirty = true;
-        showMessages({ focusIndex: Math.min(index, items.length - 1) });
-      }],
+      ['Editar', () => editItem(entry), entry.kind !== 'text'],
+      ['Eliminar', () => confirmDeletion(entry, toggle)],
       ['Subir', () => move(-1), index === 0],
       ['Bajar', () => move(1), index === items.length - 1],
     ]) {
@@ -137,74 +155,101 @@ function showMessages({ scrollToEnd = false, focusIndex } = {}) {
       button.textContent = label;
       button.disabled = Boolean(disabled);
       button.addEventListener('click', () => {
-        menu.open = false;
+        actions.hidePopover();
         action();
       });
       actions.append(button);
     }
-    menu.append(toggle, actions);
-    item.append(content, menu);
+    item.append(content, toggle, actions);
     chatList.append(item);
   }
 
   if (scrollToEnd) history.scrollTop = history.scrollHeight;
   if (focusIndex !== undefined) {
-    const target = chatList.children[focusIndex]?.querySelector('summary') ?? draftInput;
+    const target = chatList.children[focusIndex]?.querySelector('.chat-message-toggle') ?? draftInput;
     target.focus();
   }
 }
 
-function editItem(entry, index) {
-  editingItem = { entry, index };
-  const isText = entry.kind === 'text';
-  byId('edit-text-field').hidden = !isText;
-  byId('edit-name-field').hidden = isText;
-  byId('edit-puzzle-field').hidden = entry.kind !== 'photo';
-  editText.value = isText ? entry.text : '';
-  editText.required = isText;
-  editText.setCustomValidity('');
-  editName.value = entry.name ?? '';
-  editPuzzle.checked = entry.puzzle === true;
-  editDialog.showModal();
-  (isText ? editText : editName).focus();
+function positionMessageActions(actions, toggle) {
+  const anchor = toggle.getBoundingClientRect();
+  const viewportWidth = document.documentElement.clientWidth;
+  const viewportHeight = document.documentElement.clientHeight;
+  const margin = 8;
+  const height = actions.offsetHeight;
+  const left = Math.min(viewportWidth - actions.offsetWidth - margin, anchor.right - actions.offsetWidth);
+  const below = anchor.bottom + margin;
+  const top = below + height <= viewportHeight - margin ? below : anchor.top - height - margin;
+  actions.style.left = `${Math.max(margin, left)}px`;
+  actions.style.top = `${Math.max(margin, top)}px`;
 }
 
-editText.addEventListener('input', () => editText.setCustomValidity(''));
-editDialog.querySelector('form').addEventListener('submit', (event) => {
-  if (event.submitter?.value === 'cancel' || !editingItem) return;
-  const { entry } = editingItem;
-  if (entry.kind === 'text') {
-    if (!editText.value.trim()) {
-      event.preventDefault();
-      editText.setCustomValidity('Escribe un mensaje.');
-      editText.reportValidity();
-      return;
-    }
-    entry.text = editText.value.trim();
-  } else {
-    entry.name = editName.value.trim();
-    if (entry.kind === 'photo') entry.puzzle = editPuzzle.checked;
-  }
-  dirty = true;
-});
-editDialog.addEventListener('close', () => {
-  const index = editingItem?.index;
-  editingItem = null;
-  showMessages({ focusIndex: index });
+function closeMessageActions() {
+  chatList.querySelector(':popover-open')?.hidePopover();
+}
+
+history.addEventListener('scroll', closeMessageActions, { passive: true });
+window.addEventListener('resize', () => {
+  closeMessageActions();
+  syncComposer();
 });
 
-chatList.addEventListener('click', (event) => {
-  const current = event.target.closest('details');
-  for (const menu of chatList.querySelectorAll('details[open]')) {
-    if (menu !== current) menu.open = false;
+function confirmDeletion(entry, toggle) {
+  pendingDeletion = { entry, toggle };
+  deleteDialog.returnValue = '';
+  deleteDialog.showModal();
+}
+
+deleteDialog.addEventListener('close', () => {
+  const { entry, toggle } = pendingDeletion;
+  pendingDeletion = null;
+  if (deleteDialog.returnValue !== 'delete') {
+    toggle.focus({ preventScroll: true });
+    return;
   }
+  const index = items.indexOf(entry);
+  if (index < 0) return;
+  if (editingItem?.entry === entry) endEditing();
+  items.splice(index, 1);
+  dirty = true;
+  showMessages({ focusIndex: Math.min(index, items.length - 1) });
 });
-chatList.addEventListener('keydown', (event) => {
-  const menu = event.target.closest('details[open]');
-  if (event.key === 'Escape' && menu) {
-    menu.open = false;
-    menu.querySelector('summary').focus();
+
+function syncComposer() {
+  addMessage.hidden = !draftInput.value.trim();
+  const actionLabel = editingItem ? 'Aplicar cambios al mensaje' : 'Añadir mensaje';
+  addMessage.setAttribute('aria-label', actionLabel);
+  addMessage.title = actionLabel;
+  if (composer.hidden) return;
+  draftInput.style.height = 'auto';
+  draftInput.style.height = `${draftInput.scrollHeight}px`;
+}
+
+function editItem(entry) {
+  if (editingItem?.entry === entry) {
+    draftInput.focus();
+    return;
   }
+  if (editingItem && draftInput.value.trim() !== editingItem.entry.text &&
+      !window.confirm('¿Descartar los cambios de la edición actual?')) return;
+  const previousDraft = editingItem?.previousDraft ?? draftInput.value;
+  editingItem = { entry, previousDraft };
+  editingNotice.hidden = false;
+  draftInput.value = entry.text;
+  syncComposer();
+  draftInput.focus();
+}
+
+function endEditing() {
+  draftInput.value = editingItem.previousDraft;
+  editingItem = null;
+  editingNotice.hidden = true;
+  syncComposer();
+}
+
+cancelEdit.addEventListener('click', () => {
+  endEditing();
+  draftInput.focus();
 });
 
 function availableMediaBytes() {
@@ -220,10 +265,16 @@ function addMedia(entry) {
 function appendDraft() {
   const text = draftInput.value.trim();
   if (!text) return;
+  dirty = true;
+  if (editingItem) {
+    editingItem.entry.text = text;
+    endEditing();
+    showMessages();
+    return;
+  }
   items.push({ kind: 'text', text });
   draftInput.value = '';
-  dirty = true;
-  addMessage.hidden = true;
+  syncComposer();
   showMessages({ scrollToEnd: true });
 }
 
@@ -232,6 +283,8 @@ async function selectDay(day) {
   currentDay = day;
   dayPicker.value = String(day);
   titleInput.value = '';
+  editingItem = null;
+  editingNotice.hidden = true;
   draftInput.value = '';
   items = [];
   showMessages();
@@ -258,7 +311,7 @@ async function selectDay(day) {
 }
 
 dayPicker.addEventListener('change', () => {
-  if ((dirty || draftInput.value.trim()) && !window.confirm('¿Cambiar de día sin guardar?')) {
+  if ((dirty || editingItem || draftInput.value.trim()) && !window.confirm('¿Cambiar de día sin guardar?')) {
     dayPicker.value = String(currentDay);
     return;
   }
@@ -266,8 +319,13 @@ dayPicker.addEventListener('change', () => {
 });
 
 titleInput.addEventListener('input', () => { dirty = true; });
-draftInput.addEventListener('input', () => { addMessage.hidden = !draftInput.value.trim(); });
+draftInput.addEventListener('input', syncComposer);
 draftInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && editingItem) {
+    event.preventDefault();
+    endEditing();
+    return;
+  }
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
   event.preventDefault();
   appendDraft();
@@ -282,6 +340,11 @@ form.addEventListener('submit', async (event) => {
   if (!loaded || busy || capture) return;
 
   const ticket = version;
+  if (editingItem && !draftInput.value.trim()) {
+    report('Escribe el texto del mensaje o cancela la edición.', true);
+    draftInput.focus();
+    return;
+  }
   appendDraft();
   const draft = { title: titleInput.value, items };
   setBusy(true);

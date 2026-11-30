@@ -43,6 +43,10 @@
         <ol id="editor-media" class="editor-media"></ol>
       </div>
       <fieldset id="editor-fields" disabled>
+        <div id="editing-notice" class="editing-notice" hidden>
+          <span>Editando mensaje</span>
+          <button id="cancel-edit" type="button" class="editor-action">Cancelar edición</button>
+        </div>
         <div id="chat-composer" class="chat-composer">
               <div id="attachment-picker" class="attachment-picker">
                 <button id="toggle-attachments" class="editor-action editor-icon-button" type="button" aria-label="Añadir archivos" aria-expanded="false" aria-controls="attachment-options" title="Añadir archivos"><svg aria-hidden="true"><use href="#icon-add"/></svg></button>
@@ -76,15 +80,13 @@
     </form>
   </main>
 
-  <dialog id="edit-chat-item" class="chat-edit-dialog" aria-labelledby="edit-chat-heading">
+  <dialog id="delete-chat-item" class="chat-delete-dialog" aria-labelledby="delete-chat-heading" aria-describedby="delete-chat-description">
     <form method="dialog">
-      <h2 id="edit-chat-heading">Editar mensaje</h2>
-      <label id="edit-text-field">Mensaje<textarea id="edit-text" rows="5" maxlength="6000"></textarea></label>
-      <label id="edit-name-field">Nombre del archivo<input id="edit-name" type="text" maxlength="120"></label>
-      <label id="edit-puzzle-field"><input id="edit-puzzle" type="checkbox"> Convertir en rompecabezas (3 × 3)</label>
-      <div class="chat-edit-actions">
-        <button class="editor-action" type="submit" value="cancel" formnovalidate>Cancelar</button>
-        <button class="editor-action editor-primary" type="submit" value="save">Guardar cambios</button>
+      <h2 id="delete-chat-heading">¿Eliminar este mensaje?</h2>
+      <p id="delete-chat-description">Se quitará del regalo cuando guardes los cambios.</p>
+      <div class="chat-delete-actions">
+        <button class="editor-action" type="submit" value="cancel" autofocus>Cancelar</button>
+        <button class="editor-action chat-delete-button" type="submit" value="delete">Eliminar mensaje</button>
       </div>
     </form>
   </dialog>

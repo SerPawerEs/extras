@@ -727,17 +727,17 @@ body:has(.capture-dialog[open]) {
     transition: opacity 180ms ease, visibility 180ms;
   }
 
-  :is(.capture-dialog, .photo-viewer, .chat-edit-dialog) {
+  :is(.capture-dialog, .photo-viewer, .chat-delete-dialog) {
     opacity: 0;
     transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete;
   }
 
-  :is(.capture-dialog, .photo-viewer, .chat-edit-dialog)[open] {
+  :is(.capture-dialog, .photo-viewer, .chat-delete-dialog)[open] {
     opacity: 1;
   }
 
   @starting-style {
-    :is(.capture-dialog, .photo-viewer, .chat-edit-dialog)[open] {
+    :is(.capture-dialog, .photo-viewer, .chat-delete-dialog)[open] {
       opacity: 0;
     }
   }
@@ -847,17 +847,17 @@ body:has(.capture-dialog[open]) {
     transition: transform 180ms ease;
   }
 
-  :is(.capture-dialog, .photo-viewer, .chat-edit-dialog)::backdrop {
+  :is(.capture-dialog, .photo-viewer, .chat-delete-dialog)::backdrop {
     opacity: 0;
     transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete;
   }
 
-  :is(.capture-dialog, .photo-viewer, .chat-edit-dialog)[open]::backdrop {
+  :is(.capture-dialog, .photo-viewer, .chat-delete-dialog)[open]::backdrop {
     opacity: 1;
   }
 
   @starting-style {
-    :is(.capture-dialog, .photo-viewer, .chat-edit-dialog)[open]::backdrop {
+    :is(.capture-dialog, .photo-viewer, .chat-delete-dialog)[open]::backdrop {
       opacity: 0;
     }
   }
@@ -1012,40 +1012,76 @@ body:has(.capture-dialog[open]) {
   overflow-wrap: anywhere;
 }
 
-.chat-message-menu {
-  display: contents;
-}
-
-.chat-message-menu summary {
+.chat-message-toggle {
   align-self: start;
   min-width: 2.35rem;
   min-height: 2.35rem;
   display: grid;
   place-items: center;
+  padding: 0;
+  border: 0;
   border-radius: 0.65rem;
+  color: inherit;
+  background: transparent;
   font-size: 1.35rem;
   cursor: pointer;
 }
 
-.chat-message-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.chat-message-menu summary:hover,
-.chat-message-menu[open] summary {
+.chat-message-toggle:is(:hover, [aria-expanded='true']) {
   background: #ffffff24;
 }
 
 .chat-message-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(10rem, calc(100% - 1rem));
+  max-height: calc(100% - 1rem);
+  overflow-y: auto;
+  padding: 0.35rem;
+  border: 1px solid #bca78b;
+  border-radius: 0.85rem;
+  color: var(--ink);
+  background: #fff8eb;
+  box-shadow: 0 0.5rem 1.5rem #182d234d;
+}
+
+.chat-message-actions:popover-open {
+  display: grid;
+  gap: 0.3rem;
 }
 
 .chat-message-actions .editor-action {
-  flex: 1 1 auto;
-  padding-inline: 0.55rem;
+  width: 100%;
+  text-align: start;
+}
+
+.editor .chat-puzzle-option {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.chat-puzzle-option input {
+  accent-color: #ebcd90;
+}
+
+.editing-notice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.5rem 0.75rem 0;
+  color: #ebcd90;
+  font-size: 0.85rem;
+}
+
+.editing-notice .editor-action {
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
 }
 
 .chat-composer,
@@ -1062,9 +1098,11 @@ body:has(.capture-dialog[open]) {
 
 .chat-composer textarea {
   flex: 1 1 0;
-  resize: vertical;
+  resize: none;
+  overflow-y: auto;
+  line-height: 1.35rem;
   min-height: 2.85rem;
-  max-height: 8rem;
+  max-height: calc(4 * 1.35rem + 2 * 0.68rem);
   padding-inline: 0.45rem;
   border: 0;
   border-radius: 0.8rem;
@@ -1103,7 +1141,7 @@ body:has(.capture-dialog[open]) {
   min-height: 2.95rem;
 }
 
-.chat-edit-dialog {
+.chat-delete-dialog {
   width: min(28rem, calc(100% - 1.5rem));
   padding: 1rem;
   border: 1px solid #bca78b;
@@ -1112,44 +1150,58 @@ body:has(.capture-dialog[open]) {
   background: var(--cream);
 }
 
-.chat-edit-dialog::backdrop {
+.chat-delete-dialog::backdrop {
   background: #101e17bc;
 }
 
-.chat-edit-dialog h2 {
+.chat-delete-dialog h2 {
   margin: 0 0 0.85rem;
   font: 600 1.4rem var(--serif);
 }
 
-.chat-edit-dialog label:not([hidden]) {
-  display: block;
-  margin-block: 0.5rem;
+.chat-delete-dialog p {
+  margin: 0 0 1.1rem;
+  line-height: 1.5;
 }
 
-.chat-edit-dialog :is(textarea, input[type='text']) {
-  display: block;
-  width: 100%;
-  margin-block: 0.25rem 0.7rem;
-  padding: 0.5rem;
-  border: 1px solid #887859;
-  border-radius: 0.5rem;
-  font: inherit;
+.chat-delete-button {
+  border-color: #8d3d4e;
+  color: #fff7eb;
+  background: #8d3d4e;
 }
 
-.chat-edit-actions {
+.chat-delete-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: end;
   gap: 0.4rem;
 }
 
-.chat-editor :is(.chat-history, summary, .chat-header input, .chat-header select, textarea, .chat-composer .editor-icon-button, .chat-recording button):focus-visible {
+.chat-editor :is(.chat-history, .chat-message-toggle, .chat-header input, .chat-header select, textarea, .chat-composer .editor-icon-button, .chat-recording button):focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: -2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .chat-message-menu summary {
+  .chat-message-toggle {
     transition: background-color 180ms ease;
+  }
+
+  .chat-message-actions {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+    transition: opacity 180ms ease, transform 180ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
+
+  .chat-message-actions:popover-open {
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    .chat-message-actions:popover-open {
+      opacity: 0;
+      transform: translateY(-0.25rem);
+    }
   }
 }
