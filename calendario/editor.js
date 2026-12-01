@@ -12,7 +12,8 @@ const history = byId('chat-history');
 const composer = byId('chat-composer');
 const draftInput = form.elements.text;
 const titleInput = form.elements.title;
-const saveChat = byId('save-chat');
+const autosaveStatus = byId('autosave-status');
+const retrySave = byId('retry-save');
 const deleteDialog = byId('delete-chat-item');
 const editingNotice = byId('editing-notice');
 const cancelEdit = byId('cancel-edit');
@@ -25,6 +26,9 @@ const attachmentToggle = byId('toggle-attachments');
 const attachmentOptions = byId('attachment-options');
 const captureDialog = byId('capture-dialog');
 const captureStatus = byId('capture-status');
+const captureReview = byId('capture-review');
+const sendCapture = byId('send-capture');
+const discardCapture = byId('discard-capture');
 const closeButton = byId('close-capture');
 closeButton.setAttribute('aria-label', 'Cerrar cámara');
 closeButton.title = 'Cerrar cámara';
@@ -52,7 +56,10 @@ let pendingDeletion;
 let capture;
 let busy = false;
 let loaded = false;
-let dirty = false;
+let revision = 0;
+let savedRevision = 0;
+let saveTimer;
+let saveInFlight;
 let followLatest = true;
 
 function scrollToLatest() {
@@ -71,7 +78,6 @@ function syncControls() {
   fields.disabled = !loaded || busy || Boolean(capture);
   dayPicker.disabled = busy || Boolean(capture);
   titleInput.disabled = fields.disabled;
-  saveChat.disabled = fields.disabled;
   chatList.inert = fields.disabled;
   if (fields.disabled) setAttachmentOptions(false);
   syncComposer();
@@ -130,7 +136,7 @@ function showMessages({ scrollToEnd = false, focusIndex } = {}) {
       checkbox.checked = entry.puzzle === true;
       checkbox.addEventListener('change', () => {
         entry.puzzle = checkbox.checked;
-        dirty = true;
+        queueSave();
       });
       option.className = 'chat-puzzle-option';
       option.append(checkbox, 'Convertir en rompecabezas');
@@ -155,7 +161,7 @@ function showMessages({ scrollToEnd = false, focusIndex } = {}) {
     const move = (offset) => {
       const target = index + offset;
       [items[index], items[target]] = [items[target], items[index]];
-      dirty = true;
+      queueSave();
       showMessages({ focusIndex: target });
     };
     for (const [label, action, disabled] of [
@@ -229,7 +235,7 @@ deleteDialog.addEventListener('close', () => {
   if (index < 0) return;
   if (editingItem?.entry === entry) endEditing();
   items.splice(index, 1);
-  dirty = true;
+  queueSave();
   showMessages({ focusIndex: Math.min(index, items.length - 1) });
 });
 
@@ -295,13 +301,13 @@ function availableMediaBytes() {
 function addMedia(entry) {
   if (dataSize(entry.data) > availableMediaBytes()) throw new Error('Los archivos de un regalo pueden pesar hasta 8 MB en total.');
   items.push(entry);
-  dirty = true;
+  queueSave();
 }
 
 function appendDraft() {
   const text = draftInput.value.trim();
   if (!text) return;
-  dirty = true;
+  queueSave();
   if (editingItem) {
     editingItem.entry.text = text;
     endEditing();
@@ -326,7 +332,9 @@ async function selectDay(day) {
   showMessages();
   history.scrollTop = 0;
   loaded = false;
-  dirty = false;
+  revision = 0;
+  savedRevision = 0;
+  showSaveStatus('');
   setBusy(true);
   report('Cargando el mensaje…');
 
@@ -337,7 +345,7 @@ async function selectDay(day) {
     items = message.items;
     showMessages({ scrollToEnd: true });
     loaded = true;
-    report(message.title || items.length ? 'Mensaje guardado en Firebase.' : 'Este día aún usa el mensaje original.');
+    report(message.title || items.length ? '' : 'Este día aún usa el mensaje original.');
   } catch {
     if (ticket !== version) return;
     report('No se pudo cargar el día. Elige otro día y vuelve a intentarlo.', true);
@@ -346,15 +354,72 @@ async function selectDay(day) {
   }
 }
 
-dayPicker.addEventListener('change', () => {
-  if ((dirty || editingItem || draftInput.value.trim()) && !window.confirm('¿Cambiar de día sin guardar?')) {
+function showSaveStatus(message, failed = false) {
+  autosaveStatus.textContent = message;
+  autosaveStatus.classList.toggle('is-error', failed);
+  retrySave.hidden = !failed;
+}
+
+function queueSave() {
+  revision++;
+  showSaveStatus('Cambios pendientes…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => void persistChanges(), 550);
+}
+
+function persistChanges() {
+  clearTimeout(saveTimer);
+  if (saveInFlight) return saveInFlight;
+  if (!loaded || revision === savedRevision) return Promise.resolve(true);
+
+  saveInFlight = (async () => {
+    try {
+      while (savedRevision !== revision) {
+        const savingRevision = revision;
+        const draft = { title: titleInput.value, items: items.map((entry) => ({ ...entry })) };
+        showSaveStatus('Guardando en Firebase…');
+        await backend.saveMessage(currentDay, draft);
+        savedRevision = savingRevision;
+      }
+      showSaveStatus('Guardado en Firebase.');
+      return true;
+    } catch {
+      showSaveStatus('Cambios pendientes. Firebase no confirmó el guardado.', true);
+      return false;
+    }
+  })().finally(() => { saveInFlight = null; });
+  return saveInFlight;
+}
+
+retrySave.addEventListener('click', () => void persistChanges());
+window.addEventListener('online', () => void persistChanges());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) void persistChanges();
+});
+window.addEventListener('beforeunload', (event) => {
+  if (revision === savedRevision) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+
+dayPicker.addEventListener('change', async () => {
+  const day = Number(dayPicker.value);
+  if ((editingItem || draftInput.value.trim()) && !window.confirm('¿Cambiar de día y descartar el texto que todavía no has enviado?')) {
     dayPicker.value = String(currentDay);
     return;
   }
-  void selectDay(Number(dayPicker.value));
+  if (revision !== savedRevision) {
+    setBusy(true);
+    if (!await persistChanges()) {
+      dayPicker.value = String(currentDay);
+      setBusy(false);
+      return;
+    }
+  }
+  void selectDay(day);
 });
 
-titleInput.addEventListener('input', () => { dirty = true; });
+titleInput.addEventListener('input', () => { queueSave(); });
 draftInput.addEventListener('input', syncComposer);
 draftInput.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && editingItem) {
@@ -367,32 +432,7 @@ draftInput.addEventListener('keydown', (event) => {
   appendDraft();
 });
 
-form.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (!loaded || busy || capture) return;
-
-  const ticket = version;
-  if (editingItem && !draftInput.value.trim()) {
-    report('Escribe el texto del mensaje o cancela la edición.', true);
-    draftInput.focus();
-    return;
-  }
-  appendDraft();
-  const draft = { title: titleInput.value, items };
-  setBusy(true);
-  report('Guardando en Firebase…');
-
-  try {
-    const savedCustomMessage = await backend.saveMessage(currentDay, draft);
-    if (ticket !== version) return;
-    dirty = false;
-    report(savedCustomMessage ? `Se guardó el mensaje del día ${currentDay}.` : `El día ${currentDay} vuelve a usar el mensaje original.`);
-  } catch {
-    if (ticket === version) report('Firebase no confirmó el guardado. Revisa tu conexión y los permisos de edición.', true);
-  } finally {
-    if (ticket === version) setBusy(false);
-  }
-});
+form.addEventListener('submit', (event) => event.preventDefault());
 
 async function addFiles(input, prepare) {
   const files = [...input.files];
@@ -416,7 +456,7 @@ async function addFiles(input, prepare) {
   if (ticket !== version) return;
 
   showMessages({ scrollToEnd: true });
-  report(errors.length ? [...new Set(errors)].join(' ') : 'Archivos listos para guardar.', Boolean(errors.length));
+  report(errors.length ? [...new Set(errors)].join(' ') : 'Archivos añadidos al chat.', Boolean(errors.length));
   setBusy(false);
 }
 
@@ -458,7 +498,12 @@ for (const [button, input, prepare] of [
     picker.click();
   });
   picker.addEventListener('change', () => {
-    if (button === 'record-video-device' && picker.files.length) closeCapture();
+    if (button === 'record-video-device') {
+      const [file] = picker.files;
+      picker.value = '';
+      if (capture?.kind === 'camera' && file) void reviewNativeVideo(capture, file);
+      return;
+    }
     void addFiles(picker, prepare);
   });
 }
@@ -473,6 +518,7 @@ function openCapture(kind) {
     byId('capture-title').textContent = 'Cámara';
     captureStatus.textContent = 'Abriendo la cámara…';
     cameraModes.hidden = false;
+    cameraFlip.hidden = false;
     shutter.hidden = false;
     setCameraMode(request, 'photo');
     captureDialog.showModal();
@@ -503,6 +549,10 @@ function closeCapture() {
   if (request.kind === 'camera') {
     cameraPreview.srcObject = null;
     cameraPanel.hidden = true;
+    captureReview.hidden = true;
+    clearMedia(captureReview);
+    sendCapture.hidden = true;
+    discardCapture.hidden = true;
     if (captureDialog.open) captureDialog.close();
   } else {
     recordingPanel.hidden = true;
@@ -644,11 +694,58 @@ async function takePhoto(request) {
   captureStatus.textContent = 'Preparando la foto…';
 
   try {
-    addCapturedEntry(request, await encodePhoto(cameraPreview, cameraPreview.videoWidth, cameraPreview.videoHeight, 'Foto de cámara'), 'Foto lista para guardar.');
+    reviewCapture(request, await encodePhoto(cameraPreview, cameraPreview.videoWidth, cameraPreview.videoHeight, 'Foto de cámara'));
   } catch (error) {
     if (capture === request) finishCapture(error.message, true);
   }
 }
+
+function reviewCapture(request, entry) {
+  if (capture !== request || !entry) return;
+  request.recording = null;
+  request.preview = entry;
+  stopStream(request.stream);
+  request.stream = null;
+  cameraPreview.srcObject = null;
+  cameraPanel.hidden = true;
+  cameraModes.hidden = true;
+  cameraFlip.hidden = true;
+  shutter.hidden = true;
+  stopRecording.hidden = true;
+  cameraTime.hidden = true;
+  byId('record-video-device').hidden = true;
+  captureReview.append(mediaElement(entry, entry.kind === 'photo' ? 'Foto capturada' : 'Vídeo capturado'));
+  captureReview.hidden = false;
+  captureStatus.textContent = 'Revisa la captura antes de enviarla.';
+  sendCapture.textContent = entry.kind === 'photo' ? 'Enviar foto' : 'Enviar vídeo';
+  sendCapture.hidden = false;
+  discardCapture.hidden = false;
+  sendCapture.focus({ preventScroll: true });
+}
+
+async function reviewNativeVideo(request, file) {
+  request.working = true;
+  syncCamera(request);
+  captureStatus.textContent = 'Preparando el vídeo…';
+  try {
+    reviewCapture(request, await videoFromFile(file));
+  } catch (error) {
+    if (capture !== request) return;
+    request.working = false;
+    syncCamera(request);
+    captureStatus.textContent = error.message;
+  }
+}
+
+sendCapture.addEventListener('click', () => {
+  if (capture?.kind !== 'camera' || !capture.preview) return;
+  try {
+    addCapturedEntry(capture, capture.preview, 'Captura añadida al chat.');
+  } catch (error) {
+    captureStatus.textContent = error.message;
+  }
+});
+discardCapture.addEventListener('click', cancelCapture);
 
 function addCapturedEntry(request, entry, message) {
   if (capture !== request) return;
@@ -711,7 +808,7 @@ async function startRecording(kind, request) {
 
     const entry = await session.finished;
     if (isVideo) {
-      addCapturedEntry(request, entry, 'Grabación lista para guardar.');
+      reviewCapture(request, entry);
     } else if (capture === request && entry) {
       request.recording = null;
       request.preview = entry;
@@ -771,7 +868,7 @@ finishAudio.addEventListener('click', () => {
   if (request?.kind !== 'audio') return;
   if (request.preview) {
     try {
-      addCapturedEntry(request, request.preview, 'Audio añadido al chat. Guarda el regalo para publicarlo.');
+      addCapturedEntry(request, request.preview, 'Audio añadido al chat.');
     } catch (error) {
       report(error.message, true);
     }
@@ -792,7 +889,7 @@ stopRecording.addEventListener('click', () => {
 });
 
 function cancelCapture() {
-  if (capture) finishCapture(capture.kind === 'camera' && !capture.recording ? 'Cámara cerrada.' : 'Grabación descartada.');
+  if (capture) finishCapture(capture.preview ? 'Captura descartada.' : capture.kind === 'camera' && !capture.recording ? 'Cámara cerrada.' : 'Grabación descartada.');
 }
 
 closeButton.addEventListener('click', cancelCapture);
@@ -815,5 +912,6 @@ async function connect() {
 }
 
 void connect();
+
 
 

@@ -941,7 +941,7 @@ body:has(.capture-dialog[open]) {
 
 .chat-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.45rem;
   align-items: center;
   padding: 0.6rem;
@@ -968,16 +968,38 @@ body:has(.capture-dialog[open]) {
   color: #c0d1c3;
 }
 
-#editor-status {
-  margin: 0;
+.chat-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 2rem;
+  gap: 0.3rem 0.8rem;
   padding: 0.35rem 0.75rem;
   border-bottom: 1px solid #ffffff22;
   color: #d2ddc6;
   font-size: 0.825rem;
 }
 
-#editor-status.is-error {
+.chat-status p {
+  margin: 0;
+  color: inherit;
+}
+
+.chat-status p:empty {
+  display: none;
+}
+
+#autosave-status {
+  margin-inline-start: auto;
+}
+
+.chat-status .is-error {
   color: #ffc3ca;
+}
+
+#retry-save {
+  min-height: 2rem;
+  padding: 0.2rem 0.55rem;
 }
 
 .chat-history {
@@ -1260,5 +1282,42 @@ body:has(.capture-dialog[open]) {
   .chat-composer textarea {
     transition: inset-inline-start 200ms ease, inset-block-end 200ms ease, inline-size 200ms ease,
       background-color 150ms ease, box-shadow 180ms ease;
+  }
+}
+
+
+.capture-review:not([hidden]) {
+  grid-area: 1 / 1;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 4rem 0.75rem 3rem;
+  overflow: auto;
+}
+
+.capture-review :is(.photo-zoom, .message-video) {
+  width: min(100%, 38rem);
+}
+
+.capture-review .message-photo,
+.capture-review .message-video {
+  max-height: min(57dvh, 35rem);
+  height: auto;
+  object-fit: contain;
+}
+
+.capture-dialog:has(.capture-review:not([hidden])) .capture-actions {
+  z-index: 2;
+  padding-inline: 0.65rem;
+}
+
+@media (max-height: 30rem) {
+  .capture-review:not([hidden]) {
+    padding-block: 3rem 1.5rem;
+  }
+
+  .capture-review :is(.message-photo, .message-video) {
+    max-height: 45dvh;
   }
 }

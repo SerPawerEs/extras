@@ -21,7 +21,6 @@
     <symbol id="icon-flip-camera" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-13.7-4.4L3 9m0-5v5h5m-4 5a8 8 0 0 0 13.7 4.4L21 15m0 5v-5h-5"/><circle cx="12" cy="12" r="2.5"/></symbol>
     <symbol id="icon-camera" viewBox="0 0 24 24"><path d="M6 7h3l1.5-2h3L15 7h3a3 3 0 0 1 3 3v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a3 3 0 0 1 3-3Z"/><circle cx="12" cy="13" r="3"/></symbol>
     <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></symbol>
-    <symbol id="icon-save" viewBox="0 0 24 24"><path d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v6h7V3M7 21v-8h10v8"/></symbol>
     <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
     <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -38,9 +37,12 @@
       <header class="chat-header">
         <input name="title" type="text" maxlength="120" aria-label="Título del regalo" placeholder="Título del regalo" disabled>
         <select id="editor-day" aria-label="Día del regalo" disabled></select>
-        <button id="save-chat" type="submit" class="editor-action editor-icon-button" aria-label="Guardar regalo" title="Guardar regalo" disabled><svg aria-hidden="true"><use href="#icon-save"/></svg></button>
       </header>
-      <p id="editor-status" class="editor-status" role="status">Conectando con Firebase…</p>
+      <div class="chat-status">
+        <p id="editor-status" class="editor-status" role="status">Conectando con Firebase…</p>
+        <p id="autosave-status" role="status"></p>
+        <button id="retry-save" class="editor-action" type="button" hidden>Reintentar</button>
+      </div>
       <div id="chat-history" class="chat-history" tabindex="0" aria-label="Mensajes del regalo">
         <ol id="editor-media" class="editor-media"></ol>
       </div>
@@ -85,7 +87,7 @@
   <dialog id="delete-chat-item" class="chat-delete-dialog" aria-labelledby="delete-chat-heading" aria-describedby="delete-chat-description">
     <form method="dialog">
       <h2 id="delete-chat-heading">¿Eliminar este mensaje?</h2>
-      <p id="delete-chat-description">Se quitará del regalo cuando guardes los cambios.</p>
+      <p id="delete-chat-description">Se quitará del regalo y el cambio se guardará automáticamente.</p>
       <div class="chat-delete-actions">
         <button class="editor-action" type="submit" value="cancel" autofocus>Cancelar</button>
         <button class="editor-action chat-delete-button" type="submit" value="delete">Eliminar mensaje</button>
@@ -109,7 +111,10 @@
         <video id="camera-preview" autoplay muted playsinline></video>
       </section>
     </div>
+    <section id="capture-review" class="capture-review" aria-label="Vista previa de la captura" hidden></section>
     <footer class="capture-actions">
+      <button id="discard-capture" class="editor-action" type="button" hidden>Descartar</button>
+      <button id="send-capture" class="editor-action editor-primary" type="button" hidden>Enviar</button>
       <button id="camera-shutter" class="camera-shutter" type="button" aria-label="Tomar foto" hidden disabled></button>
       <button id="stop-recording" class="editor-action editor-primary editor-icon-button" type="button" aria-label="Terminar grabación" title="Terminar grabación" hidden disabled><svg aria-hidden="true"><use href="#icon-stop"/></svg></button>
       <span id="camera-time" class="camera-time" aria-hidden="true" hidden></span>
@@ -118,5 +123,6 @@
   </dialog>
 </body>
 </html>
+
 
 
