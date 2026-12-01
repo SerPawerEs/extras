@@ -346,8 +346,9 @@ async function selectDay(day) {
     showMessages({ scrollToEnd: true });
     loaded = true;
     report(message.title || items.length ? '' : 'Este día aún usa el mensaje original.');
-  } catch {
+  } catch (error) {
     if (ticket !== version) return;
+    console.error('Error al cargar el día del calendario:', error);
     report('No se pudo cargar el día. Elige otro día y vuelve a intentarlo.', true);
   } finally {
     if (ticket === version) setBusy(false);
@@ -905,9 +906,16 @@ window.addEventListener('pagehide', closeCapture);
 async function connect() {
   try {
     backend = await import('./firebase.js');
+  } catch (error) {
+    console.error('Error al cargar Firebase:', error);
+    report('No se pudo cargar Firebase. Revisa tu conexión y recarga el editor.', true);
+    return;
+  }
+  try {
     await selectDay(currentDay);
-  } catch {
-    report('No se pudo conectar con Firebase. Revisa tu conexión y recarga el editor.', true);
+  } catch (error) {
+    console.error('Error al iniciar el editor del calendario:', error);
+    report('No se pudo iniciar el editor. Recarga la página para volver a intentarlo.', true);
   }
 }
 
