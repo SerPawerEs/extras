@@ -30,6 +30,7 @@ closeButton.setAttribute('aria-label', 'Cerrar cámara');
 closeButton.title = 'Cerrar cámara';
 const cameraPanel = byId('camera-panel');
 const cameraPreview = byId('camera-preview');
+const cameraFlip = byId('flip-camera');
 const shutter = byId('camera-shutter');
 const cameraModes = byId('camera-modes');
 const modeButtons = [...cameraModes.querySelectorAll('button')];
@@ -546,6 +547,10 @@ function syncCamera(request) {
     button.disabled = Boolean(working || recording);
   }
   shutter.disabled = !ready || Boolean(working);
+  cameraFlip.disabled = !ready || Boolean(working || recording);
+  const flipLabel = request.facing === 'user' ? 'Cambiar a la cámara trasera' : 'Cambiar a la cámara frontal';
+  cameraFlip.setAttribute('aria-label', flipLabel);
+  cameraFlip.title = flipLabel;
   shutter.setAttribute('aria-label', mode === 'photo' ? 'Tomar foto' : ({
     recording: 'Pausar vídeo',
     paused: 'Reanudar vídeo',
@@ -563,31 +568,73 @@ for (const button of modeButtons) {
   });
 }
 
+async function startCameraPreview(request, facing, required = false) {
+  const stream = await mediaStream({
+    video: { ...cameraSettings, facingMode: required ? { exact: facing } : { ideal: facing } },
+  });
+  if (capture !== request) {
+    stopStream(stream);
+    return;
+  }
+  request.stream = stream;
+  request.facing = stream.getVideoTracks()[0]?.getSettings?.().facingMode ?? facing;
+  cameraPanel.hidden = false;
+  cameraPreview.srcObject = stream;
+}
+
+function showCameraError(request, error) {
+  request.nativeVideo = true;
+  byId('record-video-device').hidden = false;
+  captureStatus.textContent = captureError(error, 'la cámara');
+  syncCamera(request);
+}
+
 openCamera.addEventListener('click', async () => {
   const request = openCapture('camera');
   if (!request) return;
   try {
-    const stream = await mediaStream({ video: cameraSettings });
-    if (capture !== request) {
-      stopStream(stream);
-      return;
-    }
-    request.stream = stream;
-    cameraPanel.hidden = false;
-    cameraPreview.srcObject = stream;
+    await startCameraPreview(request, 'environment');
   } catch (error) {
-    if (capture === request) {
-      request.nativeVideo = true;
-      byId('record-video-device').hidden = false;
-      captureStatus.textContent = captureError(error, 'la cámara');
+    if (capture === request) showCameraError(request, error);
+  }
+});
+
+cameraFlip.addEventListener('click', async () => {
+  const request = capture;
+  if (request?.kind !== 'camera' || !request.ready || request.working || request.recording) return;
+  const previousFacing = request.facing;
+  const nextFacing = previousFacing === 'user' ? 'environment' : 'user';
+  request.ready = false;
+  request.working = true;
+  request.previewNotice = '';
+  syncCamera(request);
+  captureStatus.textContent = 'Cambiando de cámara…';
+  cameraPreview.srcObject = null;
+  stopStream(request.stream);
+  request.stream = null;
+
+  try {
+    await startCameraPreview(request, nextFacing, true);
+  } catch (error) {
+    if (capture !== request) return;
+    request.previewNotice = ['NotFoundError', 'OverconstrainedError'].includes(error.name)
+      ? 'La otra cámara no está disponible.'
+      : 'No se pudo cambiar de cámara.';
+    try {
+      await startCameraPreview(request, previousFacing);
+    } catch (restoreError) {
+      if (capture !== request) return;
+      request.working = false;
+      showCameraError(request, restoreError);
     }
   }
 });
 
 cameraPreview.addEventListener('playing', () => {
-  if (!capture?.stream || capture.ready) return;
+  if (!capture?.stream || capture.ready || cameraPreview.srcObject !== capture.stream) return;
   capture.ready = true;
-  captureStatus.textContent = '';
+  capture.working = false;
+  captureStatus.textContent = capture.previewNotice ?? '';
   syncCamera(capture);
 });
 

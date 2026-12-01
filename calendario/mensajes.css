@@ -581,13 +581,17 @@ body:has(.capture-dialog[open]) {
   overflow: hidden;
 }
 
+[data-mode='camera'] #flip-camera {
+  grid-column: 1;
+}
+
 [data-mode='camera'] #close-capture {
   grid-column: 3;
 }
 
 .camera-modes,
 [data-mode='camera'] .capture-actions,
-[data-mode='camera'] :is(#close-capture, #capture-status) {
+[data-mode='camera'] :is(#flip-camera, #close-capture, #capture-status) {
   border: 1px solid #ffffff38;
   background: #17221ed9;
   color: #fff;
