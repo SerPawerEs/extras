@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Redirección</title>
+</head>
+<body>
+  <p id="estado" role="status">Buscando la dirección de destino…</p>
+  <noscript>Activa JavaScript para continuar.</noscript>
+
+  <script>
+    const firebaseUrl = 'https://modificableurl-default-rtdb.firebaseio.com/linuxconnect/url.json';
+    const estado = document.getElementById('estado');
+
+    async function redirigir() {
+      let valor;
+      try {
+        const respuesta = await fetch(firebaseUrl, { cache: 'no-store' });
+        if (!respuesta.ok) {
+          throw new Error(`Firebase respondió con HTTP ${respuesta.status}`);
+        }
+        valor = await respuesta.json();
+      } catch {
+        estado.textContent = 'No se pudo consultar la dirección de destino. Recarga la página para volver a intentarlo.';
+        return;
+      }
+
+      if (valor === null) {
+        estado.textContent = 'Todavía no hay una dirección de destino configurada.';
+        return;
+      }
+
+      let destino;
+      try {
+        destino = new URL(typeof valor === 'string' ? valor : '');
+        if (!['https:', 'http:'].includes(destino.protocol)) {
+          throw new Error('Protocolo no permitido');
+        }
+      } catch {
+        estado.textContent = 'La dirección configurada debe ser una URL completa con HTTP o HTTPS.';
+        return;
+      }
+
+      window.location.replace(destino.href);
+    }
+
+    redirigir();
+  </script>
+</body>
+</html>
